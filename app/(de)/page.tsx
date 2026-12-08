@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { Hero } from "@/components/mascot/Hero";
-import { Universe } from "@/components/home/Universe";
-import { Journey } from "@/components/home/Journey";
-import { Showcase } from "@/components/home/Showcase";
-import { Finale } from "@/components/home/Finale";
+import { NightHero } from "@/components/home2/NightHero";
+import { Ribbon } from "@/components/home2/Ribbon";
+import { Fields } from "@/components/home2/Fields";
+import { Path } from "@/components/home2/Path";
+import { Studio } from "@/components/home2/Studio";
+import { Encore } from "@/components/home2/Encore";
+import { ScrollBar } from "@/components/home2/ScrollBar";
 
 export const metadata: Metadata = {
   title: "Netwitcher, Digital Agency Berlin: Content, Ads, Web & Software",
@@ -17,12 +19,14 @@ export const metadata: Metadata = {
  */
 export default function HomePage() {
   return (
-    <>
-      <Hero locale="de" />
-      <Universe locale="de" />
-      <Journey locale="de" />
-      <Showcase locale="de" />
-      <Finale locale="de" />
-    </>
+    <div className="bg-paper text-ink">
+      <ScrollBar />
+      <NightHero locale="de" />
+      <Ribbon locale="de" />
+      <Fields locale="de" />
+      <Path locale="de" />
+      <Studio locale="de" />
+      <Encore locale="de" />
+    </div>
   );
 }

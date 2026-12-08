@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { Hero } from "@/components/mascot/Hero";
-import { Universe } from "@/components/home/Universe";
-import { Journey } from "@/components/home/Journey";
-import { Showcase } from "@/components/home/Showcase";
-import { Finale } from "@/components/home/Finale";
+import { NightHero } from "@/components/home2/NightHero";
+import { Ribbon } from "@/components/home2/Ribbon";
+import { Fields } from "@/components/home2/Fields";
+import { Path } from "@/components/home2/Path";
+import { Studio } from "@/components/home2/Studio";
+import { Encore } from "@/components/home2/Encore";
+import { ScrollBar } from "@/components/home2/ScrollBar";
 
 export const metadata: Metadata = {
   title: "نتويتشر، وكالة رقمية في برلين: محتوى وإعلانات ومواقع وبرمجيات",
@@ -18,12 +20,14 @@ export const metadata: Metadata = {
  */
 export default function HomePageAr() {
   return (
-    <>
-      <Hero locale="ar" />
-      <Universe locale="ar" />
-      <Journey locale="ar" />
-      <Showcase locale="ar" />
-      <Finale locale="ar" />
-    </>
+    <div className="bg-paper text-ink">
+      <ScrollBar />
+      <NightHero locale="ar" />
+      <Ribbon locale="ar" />
+      <Fields locale="ar" />
+      <Path locale="ar" />
+      <Studio locale="ar" />
+      <Encore locale="ar" />
+    </div>
   );
 }

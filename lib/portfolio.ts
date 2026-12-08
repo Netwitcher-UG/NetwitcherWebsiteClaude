@@ -919,8 +919,8 @@ export const portfolioProjects: PortfolioProject[] = [
     featured: true,
     useBrandLogo: true,
     cover: {
-      src: media.studio.webp,
-      alt: media.studio.alt,
+      src: media.realWide.webp,
+      alt: media.realWide.alt,
       ratio: "16/9",
     },
     servicesSection: {

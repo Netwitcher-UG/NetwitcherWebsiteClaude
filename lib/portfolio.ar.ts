@@ -632,8 +632,8 @@ export const portfolioProjectsAr: PortfolioProject[] = [
     featured: true,
     useBrandLogo: true,
     cover: {
-      src: media.studio.webp,
-      alt: "إعداد تصوير المنتجات في استوديو المحتوى في برلين: صناديق إضاءة، كاميرا على حامل ثلاثي، طاولة تصوير",
+      src: media.realWide.webp,
+      alt: "ديكور استوديو نتويتشر: كرسي أصفر وإضاءة سوفت بوكس وجدار خشبي",
       ratio: "16/9",
     },
     servicesSection: {

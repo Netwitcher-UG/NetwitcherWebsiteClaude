@@ -54,5 +54,53 @@ export const media = {
     height: 893,
     alt: "Abstrakte Kampagnenflächen mit Lichtspuren auf dunklem Hintergrund",
   },
+  /* -------- Echte Aufnahmen aus dem Netwitcher-Studio --------
+     Standbilder aus eigenen Drehs (Original Videos/NETWITCHER).
+     realSet/realWide: nur Licht & Belichtung nachbearbeitet, Raum und
+     Einrichtung unverändert. Alle anderen: reine Farbkorrektur. */
+  realSet: {
+    avif: "/media/real/studio-set.avif",
+    webp: "/media/real/studio-set.webp",
+    width: 1100,
+    height: 1580,
+    alt: "Set im Netwitcher-Studio: gelber Ohrensessel vor der Holzlamellenwand, grosse Softbox und Stehlampe",
+  },
+  /** Podcast-Set am Abend (Google-Fotos-Album), nur Farbkorrektur. */
+  realNeon: {
+    avif: "/media/real/studio-neon.avif",
+    webp: "/media/real/studio-neon.webp",
+    width: 1100,
+    height: 1468,
+    alt: "Podcast-Set im Netwitcher-Studio am Abend: Sessel, Mikrofon und Netwitcher-Neonschrift vor der Holzlamellenwand",
+  },
+  realLantern: {
+    avif: "/media/real/studio-lantern.avif",
+    webp: "/media/real/studio-lantern.webp",
+    width: 1100,
+    height: 1414,
+    alt: "Netwitcher-Studio am Abend: Laternen-Softbox über dem Podcast-Set mit Neonschrift und Lichtleisten",
+  },
+  realDesk: {
+    avif: "/media/real/studio-desk.avif",
+    webp: "/media/real/studio-desk.webp",
+    width: 1100,
+    height: 1956,
+    alt: "Empfang im Netwitcher-Studio mit dem Stern-Logo am Tresen",
+  },
+  /** Querformat-Ausschnitt aus realSet (gleiche Aufnahme). */
+  realWide: {
+    avif: "/media/real/studio-wide.avif",
+    webp: "/media/real/studio-wide.webp",
+    width: 1600,
+    height: 900,
+    alt: "Set im Netwitcher-Studio: gelber Ohrensessel, Softbox und Holzlamellenwand",
+  },
+  realBts: {
+    avif: "/media/real/studio-bts.avif",
+    webp: "/media/real/studio-bts.webp",
+    width: 1100,
+    height: 1956,
+    alt: "Dreh im Netwitcher-Studio: Kamera auf Stativ, Softbox und Produkt-Set",
+  },
 } as const satisfies Record<string, ImageAsset>;
 

@@ -130,7 +130,7 @@ function MagneticCard({
 
 type Phase = "asleep" | "waking" | "awake";
 
-export function HeroStage({ locale = "de" }: { locale?: Locale } = {}) {
+export function HeroStage({ locale = "de", bare = false }: { locale?: Locale; bare?: boolean } = {}) {
   const reduce = useMediaFlag("(prefers-reduced-motion: reduce)");
   const coarse = useMediaFlag("(pointer: coarse)");
   const wide = useMediaFlag("(min-width: 1024px)");
@@ -573,6 +573,7 @@ export function HeroStage({ locale = "de" }: { locale?: Locale } = {}) {
           Arabisch: links, weil dort für AR die Textbox weicht (siehe
           Hero.tsx) — der Charakter in der Mitte bleibt in beiden
           Sprachen unverändert an seiner Position. */}
+      {!bare && (
       <div
         className={`pointer-events-none absolute inset-y-0 z-20 hidden w-[300px] flex-col justify-center gap-4 lg:flex ${
           locale === "ar" ? "left-10 xl:left-14" : "right-10 xl:right-14"
@@ -597,6 +598,7 @@ export function HeroStage({ locale = "de" }: { locale?: Locale } = {}) {
           enabled={pointer}
         />
       </div>
+      )}
 
       {/* Namensschild: reagiert auf den Klick */}
       <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 -translate-x-1/2 overflow-hidden rounded-full bg-white/10 px-4 py-1.5 font-heading text-[11px] font-bold uppercase tracking-[0.22em] text-white/85 backdrop-blur-sm lg:bottom-6">

@@ -5,6 +5,7 @@ import { Reveal } from "@/components/Reveal";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ARROW_COLORS, ARROW_PATH } from "@/components/arrows";
 import { Media } from "@/components/ui/Media";
+import { LoopVideo } from "@/components/ui/LoopVideo";
 import { media } from "@/lib/media";
 import { getService } from "@/lib/services";
 
@@ -66,12 +67,20 @@ export default function StudioPage() {
                   aria-hidden="true"
                   className="absolute -inset-3 rounded bg-gradient-to-tr from-pink/40 via-violet/25 to-sun/40 opacity-60 blur-xl"
                 />
-                <Media
-                  asset={media.studio}
-                  className="relative rounded border border-line object-cover"
-                  sizes="(min-width: 1024px) 45vw, 100vw"
-                  priority
-                />
+                <div className="relative grid grid-cols-[1.3fr_1fr] items-end gap-4">
+                  <LoopVideo
+                    src="/media/real/studio-neon.mp4"
+                    poster="/media/real/studio-neon-poster.webp"
+                    label="Podcast-Set im Netwitcher-Studio am Abend mit Neonschrift"
+                    className="aspect-[3/4] w-full rounded-card object-cover shadow-lift"
+                  />
+                  <Media
+                    asset={media.realLantern}
+                    className="aspect-[3/5] w-full rounded-card object-cover shadow-lift"
+                    sizes="(min-width: 1024px) 20vw, 42vw"
+                    priority
+                  />
+                </div>
               </div>
             </Reveal>
           </div>
@@ -93,7 +102,7 @@ export default function StudioPage() {
           <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {studioAngebote.map((item, i) => (
               <Reveal key={item.title} delay={(i % 4) * 0.07}>
-                <div className="group h-full rounded border border-line bg-white p-6 backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:border-white/20">
+                <div className="group h-full rounded border border-line bg-white p-6 backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:border-ink/20 hover:shadow-soft">
                   <svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true" className="mb-4 transition-transform duration-300 group-hover:rotate-12">
                     <path d={ARROW_PATH} fill={ARROW_COLORS[item.color]} />
                   </svg>
@@ -112,18 +121,18 @@ export default function StudioPage() {
           <div className="grid items-stretch gap-6 lg:grid-cols-[.9fr_1.1fr]">
             <Reveal>
               <figure className="relative h-full overflow-hidden rounded border border-line">
-                <Media asset={media.product} className="h-full w-full object-cover transition-transform duration-700 hover:scale-105" />
+                <Media asset={media.realBts} sizes="(min-width: 1024px) 40vw, 100vw" className="h-full max-h-[720px] w-full object-cover transition-transform duration-700 hover:scale-105" />
                 <figcaption className="absolute bottom-4 left-4 rounded border border-line bg-white/80 px-4 py-2 font-heading text-[11px] font-bold uppercase tracking-widest text-ink backdrop-blur">
-                  Produktfotografie
+                  Dreh im Studio
                 </figcaption>
               </figure>
             </Reveal>
             <div className="flex flex-col gap-6">
               <Reveal delay={0.1}>
                 <figure className="relative overflow-hidden rounded border border-line">
-                  <Media asset={media.reels} className="w-full object-cover transition-transform duration-700 hover:scale-105" />
+                  <Media asset={media.realWide} sizes="(min-width: 1024px) 50vw, 100vw" className="w-full object-cover transition-transform duration-700 hover:scale-105" />
                   <figcaption className="absolute bottom-4 left-4 rounded border border-line bg-white/80 px-4 py-2 font-heading text-[11px] font-bold uppercase tracking-widest text-ink backdrop-blur">
-                    Reels & Video-Produktion
+                    Set & Licht
                   </figcaption>
                 </figure>
               </Reveal>
