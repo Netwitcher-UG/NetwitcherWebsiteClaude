@@ -244,3 +244,26 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------------------------------------------------------------
+   Nachtbühne (Startseite, Redesign-Vorschlag)
+   --------------------------------------------------------------- */
+/* Der Marken-Verlauf wandert langsam durch das Wort. */
+.sweep-shimmer {
+  background-size: 220% 100%;
+  animation: sweep-shimmer 7s ease-in-out infinite alternate;
+}
+@keyframes sweep-shimmer {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+/* Weicher Lichthof um den wichtigsten Klick. */
+.cta-glow {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.2),
+    0 14px 50px -10px rgba(139, 92, 246, 0.85);
+}

@@ -11,22 +11,34 @@ export function LanguageSwitcher({
   locale,
   dict,
   variant = "desktop",
+  dark = false,
 }: {
   locale: Locale;
   dict: Dictionary;
   variant?: "desktop" | "mobile";
+  dark?: boolean;
 }) {
   const pathname = usePathname() || "/";
   const dePath = localizePath(pathname, "de");
   const arPath = localizePath(pathname, "ar");
 
   const base =
-    variant === "desktop"
+    variant === "desktop" && dark
+      ? "flex items-center gap-0.5 rounded-full border border-white/15 bg-white/10 p-0.5 text-xs font-bold"
+      : variant === "desktop"
       ? "flex items-center gap-0.5 rounded-full border border-line bg-white/70 p-0.5 text-xs font-bold"
       : "flex items-center gap-0.5 rounded-full border border-line bg-white p-0.5 text-sm font-bold";
 
   const itemClass = (active: boolean) =>
-    `rounded-full px-2.5 py-1.5 transition-colors ${active ? "bg-ink text-white" : "text-ink-3 hover:text-ink"}`;
+    `rounded-full px-2.5 py-1.5 transition-colors ${
+      dark && variant === "desktop"
+        ? active
+          ? "bg-white text-ink"
+          : "text-white/65 hover:text-white"
+        : active
+          ? "bg-ink text-white"
+          : "text-ink-3 hover:text-ink"
+    }`;
 
   return (
     <div className={base} role="group" aria-label={dict.common.langSwitcherLabel}>
