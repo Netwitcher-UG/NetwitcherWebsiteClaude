@@ -32,6 +32,10 @@ export const metadata: Metadata = {
     description: "محتوى يلفت الانتباه. تسويق يبيع. صور، ريلز، حملات ومواقع من برلين.",
   },
   robots: { index: true, follow: true },
+  // Verifizierung des Unternehmensprofils (Meta-Tag im <head>).
+  verification: {
+    other: { "business-profile-verification": "X5g-DXZz6LZUO4MjBE83k-KANNQ9K6DsnaXahSMqoL8" },
+  },
   alternates: {
     canonical: "/ar",
     languages: { de: "/", ar: "/ar" },

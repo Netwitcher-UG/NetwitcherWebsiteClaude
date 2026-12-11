@@ -60,6 +60,10 @@ export const metadata: Metadata = {
       "Content, der auffällt. Marketing, das verkauft. Fotos, Reels, Kampagnen und Webseiten aus Berlin.",
   },
   robots: { index: true, follow: true },
+  // Verifizierung des Unternehmensprofils (Meta-Tag im <head>).
+  verification: {
+    other: { "business-profile-verification": "X5g-DXZz6LZUO4MjBE83k-KANNQ9K6DsnaXahSMqoL8" },
+  },
   alternates: {
     canonical: "/",
     languages: { de: "/", ar: "/ar" },
