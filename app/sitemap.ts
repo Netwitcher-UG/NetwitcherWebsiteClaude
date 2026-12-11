@@ -5,7 +5,7 @@ import { portfolioProjects } from "@/lib/portfolio";
 import { portfolioProjectsAr } from "@/lib/portfolio.ar";
 import { leistungenServices } from "@/lib/services";
 import { leistungenServicesAr } from "@/lib/services.ar";
-import { indexableLandingPages } from "@/lib/landing-pages";
+import { getHubLandingRefs } from "@/lib/hub";
 import { site } from "@/lib/site";
 
 /** Jeder Eintrag bekommt via alternates.languages einen hreflang-Verweis
@@ -33,7 +33,9 @@ function entryAr(arPath: string, dePath: string, opts: { lastModified?: Date; ch
   };
 }
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
   const staticPaths = [
     "",
@@ -74,11 +76,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entryAr(`/portfolio/${p.slug}`, `/portfolio/${p.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.8 })
   );
 
-  // Campaign pages: only published, indexable ones; drafts, channel variants and
-  // booking/payment pages stay out of the sitemap.
-  const landing = indexableLandingPages().map((p) => ({
-    url: `${site.url}${p.locale === "ar" ? "/ar" : ""}/lp/${p.slug}`,
-    lastModified: now,
+  // Campaign pages from Witcher Hub: only published ones without noindex; drafts,
+  // channel copies and booking/payment pages stay out of the sitemap.
+  const landing = (await getHubLandingRefs()).filter((p) => !p.noindex).map((p) => ({
+    url: `${site.url}${p.language === "ar" ? "/ar" : ""}/lp/${p.slug}`,
+    lastModified: p.publishedAt ? new Date(p.publishedAt) : now,
     changeFrequency: "monthly" as const,
     priority: 0.7,
   }));

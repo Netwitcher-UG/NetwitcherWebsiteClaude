@@ -7,6 +7,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ARROW_COLORS, ARROW_PATH } from "@/components/arrows";
 import { withLocale, type Locale } from "@/lib/i18n/locale";
 import { site, whatsappHref } from "@/lib/site";
+import { attributionFromParams } from "@/lib/attribution";
+import { track } from "@/lib/track";
 
 /**
  * Kurzer Anfrage-Dialog statt großem Standardformular.
@@ -212,10 +214,14 @@ function Flow({ locale = "de" }: { locale?: Locale }) {
           company: fields.company,
           phone: fields.phone,
           hp: fields.hp,
+          sourcePage: window.location.pathname,
+          attribution: attributionFromParams(new URLSearchParams(window.location.search)),
         }),
       });
       const data = (await res.json().catch(() => null)) as { ok?: boolean } | null;
-      setSent(res.ok && data?.ok ? "success" : "error");
+      const ok = Boolean(res.ok && data?.ok);
+      if (ok) track("consultation_submitted", { topic: topic?.id ?? "" });
+      setSent(ok ? "success" : "error");
     } catch {
       setSent("error");
     } finally {

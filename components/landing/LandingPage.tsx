@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- landing media URLs are managed in the Hub and may live on any host */
 import { ButtonLink } from "@/components/Button";
 import { Reveal } from "@/components/Reveal";
 import { SectionHeading } from "@/components/SectionHeading";
@@ -5,124 +6,250 @@ import { ARROW_COLORS, ARROW_PATH } from "@/components/arrows";
 import { BrandStar } from "@/components/brand/Logo";
 import { PackageSection } from "@/components/booking/PackageSection";
 import { ProjectCard } from "@/components/portfolio/ProjectCard";
-import { getHubService } from "@/lib/hub";
+import { LandingForm } from "@/components/landing/LandingForm";
+import { LandingVisit } from "@/components/landing/LandingVisit";
+import { getHubService, type HubBlock, type HubLandingPage } from "@/lib/hub";
 import { bookingHref } from "@/lib/booking-links";
-import { withLocale } from "@/lib/i18n/locale";
-import type { LandingPageConfig } from "@/lib/landing-pages";
+import { attributionQuery, type Attribution } from "@/lib/attribution";
+import { withLocale, type Locale } from "@/lib/i18n/locale";
 import { getProject } from "@/lib/portfolio";
 import { getProjectAr } from "@/lib/portfolio.ar";
-import { site, whatsappHref } from "@/lib/site";
+import { whatsappHref } from "@/lib/site";
 
 const UI = {
-  de: { draft: "Entwurf – nicht öffentlich", work: "Echte Projekte", consultation: "Kostenloses Erstgespräch", whatsapp: "Über WhatsApp beraten lassen", request: "Jetzt anfragen", faq: "Gut zu wissen", voices: "Kundenstimmen" },
-  ar: { draft: "مسودة – غير منشورة", work: "مشاريع حقيقية", consultation: "استشارة أولى مجانية", whatsapp: "استشرنا عبر واتساب", request: "أرسل طلبك الآن", faq: "معلومات مفيدة", voices: "آراء العملاء" },
+  de: { draft: "Vorschau – nicht öffentlich", unpublished: "Vorschau der zuletzt gespeicherten Version", request: "Jetzt anfragen", whatsapp: "Über WhatsApp beraten lassen" },
+  ar: { draft: "معاينة – غير منشورة", unpublished: "معاينة آخر إصدار محفوظ", request: "أرسل طلبك الآن", whatsapp: "استشرنا عبر واتساب" },
 } as const;
 
-/** The one campaign template. Everything commercial comes from the Hub via the service slug. */
-export async function LandingPage({ page }: { page: LandingPageConfig }) {
-  const ui = UI[page.locale];
-  const hub = await getHubService(page.service);
-  const bookable = Boolean(hub?.booking.bookable);
-  const service = hub && page.packages.length
-    ? { ...hub, packages: page.packages.map((k) => hub.packages.find((p) => p.key === k)).filter((p) => p !== undefined) }
-    : hub;
-  const primaryHref = bookable ? bookingHref(page.locale, page.service) : `${withLocale("/kontakt", page.locale)}?service=${encodeURIComponent(page.campaign)}`;
-  const projects = page.portfolio.map((s) => (page.locale === "ar" ? getProjectAr(s) : getProject(s))).filter((p) => p !== undefined);
-  const hasPackages = Boolean(service && service.packages.length);
+type Cta = { label: string; href: string; variant?: string };
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+const arr = <T,>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
+const cta = (v: unknown): Cta | null => {
+  const c = v as Partial<Cta> | null;
+  return c && typeof c.label === "string" && c.label ? { label: c.label, href: str(c.href) || "#anfrage", variant: str(c.variant) } : null;
+};
+const BOOKING = /^booking(?::([a-z0-9-]{2,60}))?$/;
 
+/**
+ * A Witcher Hub landing page rendered with the website's own components. The
+ * Hub supplies copy and block order; packages, prices and booking come live
+ * from the catalogue of the page's service, portfolio from the website's real
+ * projects. Unknown or Hub-only blocks (newsletter, footer) are skipped.
+ */
+export async function LandingPage({ page, locale, attribution }: { page: HubLandingPage; locale: Locale; attribution: Attribution | null }) {
+  const ui = UI[locale];
+  const hub = page.service ? await getHubService(page.service) : null;
+  const bookable = Boolean(hub?.booking.bookable);
+  // Every booking link carries the campaign parameters plus this page, so the booking is attributed without cookies.
+  const carry = attributionQuery({ ...(attribution ?? { utmSource: null, utmMedium: null, utmCampaign: null, utmContent: null, utmTerm: null, clickIds: null }), landingPage: page.slug });
+  const hasForm = page.blocks.some((b) => b.type === "form");
+  const fallbackHref = hasForm ? "#anfrage" : `${withLocale("/kontakt", locale)}?service=${encodeURIComponent(page.title)}`;
+
+  /** "booking" / "booking:<pkg>" → the booking flow, or the inquiry route when the service is not bookable online. */
+  const resolve = (c: Cta): { href: string; label: string; external: boolean } => {
+    const m = BOOKING.exec(c.href);
+    if (m) return hub && bookable ? { href: bookingHref(locale, hub.slug, m[1] ?? null, carry), label: c.label, external: false } : { href: fallbackHref, label: ui.request, external: false };
+    if (c.href === "#form") return { href: "#anfrage", label: c.label, external: false };
+    if (c.href.startsWith("#") || c.href.startsWith("/")) return { href: c.href, label: c.label, external: false };
+    return /^https:\/\//.test(c.href) ? { href: c.href, label: c.label, external: true } : { href: fallbackHref, label: c.label, external: false };
+  };
+  const Button = ({ c, ghost }: { c: Cta; ghost?: boolean }) => {
+    const r = resolve(c);
+    return <ButtonLink href={r.href} external={r.external} variant={ghost || c.variant === "secondary" ? "ghost" : "studio"}>{r.label}</ButtonLink>;
+  };
+
+  const render = async (block: HubBlock, index: number) => {
+    const p = block.props;
+    switch (block.type) {
+      case "hero": {
+        const primary = cta(p.cta);
+        const secondary = cta(p.secondaryCta);
+        const image = p.image as { src?: string; alt?: string } | null;
+        return (
+          <section key={block.id} className="relative overflow-hidden pt-36 pb-20 md:pt-44 md:pb-28">
+            <div aria-hidden="true" className="absolute inset-0" style={{ background: `radial-gradient(700px 400px at 80% 0%, ${ARROW_COLORS.sun}2a, transparent 65%), radial-gradient(500px 300px at 10% 90%, ${ARROW_COLORS.violet}14, transparent 65%)` }} />
+            <div className={`relative mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 ${image?.src ? "lg:grid-cols-[1.1fr_0.9fr]" : ""}`}>
+              <Reveal>
+                {str(p.eyebrow) && <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-ink-2">{str(p.eyebrow)}</p>}
+                <h1 className="max-w-4xl text-4xl font-extrabold leading-[1.05] tracking-tight md:text-6xl">{str(p.headline)}</h1>
+                {str(p.subline) && <p className="mt-7 max-w-2xl text-base leading-relaxed text-ink-3 md:text-lg">{str(p.subline)}</p>}
+                <div className="mt-10 flex flex-wrap gap-4">{primary && <Button c={primary} />}{secondary && <Button c={secondary} ghost />}</div>
+              </Reveal>
+              {image?.src && <img src={image.src} alt={image.alt ?? ""} className="w-full rounded-[24px] border border-line object-cover" />}
+            </div>
+          </section>
+        );
+      }
+      case "features": {
+        const items = arr<{ title?: string; text?: string }>(p.items);
+        return (
+          <section key={block.id} className="py-16 md:py-20">
+            <div className="mx-auto max-w-7xl px-4 sm:px-6">
+              <SectionHeading eyebrow={str(p.eyebrow) || undefined} title={str(p.headline)} />
+              <div className={`mt-12 grid gap-6 ${items.length >= 3 ? "lg:grid-cols-3" : "md:grid-cols-2"}`}>
+                {items.map((b, i) => (
+                  <Reveal key={`${b.title}-${i}`} delay={i * 0.1}>
+                    <div className="h-full rounded border border-line bg-white p-8">
+                      <svg width="24" height="24" viewBox="0 0 100 100" aria-hidden="true" className="mb-5"><path d={ARROW_PATH} fill={[ARROW_COLORS.sun, ARROW_COLORS.pink, ARROW_COLORS.violet][i % 3]} transform={`rotate(${i * 72} 50 50)`} /></svg>
+                      <h2 className="font-heading text-lg font-bold">{b.title}</h2>
+                      {b.text && <p className="mt-3.5 text-sm leading-relaxed text-ink-3">{b.text}</p>}
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+      }
+      case "services": {
+        const items = arr<{ name?: string; description?: string; bullets?: string[] }>(p.items);
+        return (
+          <section key={block.id} className="bg-paper-2 py-16 md:py-20">
+            <div className="mx-auto max-w-7xl px-4 sm:px-6">
+              <SectionHeading eyebrow={str(p.eyebrow) || undefined} title={str(p.headline)} />
+              <div className="mt-12 grid gap-6 md:grid-cols-2">
+                {items.map((s, i) => (
+                  <div key={`${s.name}-${i}`} className="rounded border border-line bg-white p-8">
+                    <h3 className="font-heading text-xl font-bold">{s.name}</h3>
+                    {s.description && <p className="mt-3 text-sm leading-relaxed text-ink-3">{s.description}</p>}
+                    {arr<string>(s.bullets).length > 0 && <ul className="mt-4 space-y-1.5 text-sm">{arr<string>(s.bullets).map((b) => <li key={b} className="flex gap-2"><span aria-hidden="true">✓</span>{b}</li>)}</ul>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+      }
+      case "proof": {
+        // The Hub only sends testimonials the owner marked as verified.
+        const stats = arr<{ value?: string; label?: string }>(p.stats);
+        const quotes = arr<{ quote?: string; name?: string; role?: string }>(p.testimonials);
+        if (!stats.length && !quotes.length) return null;
+        return (
+          <section key={block.id} className="bg-paper-2 py-20">
+            <div className="mx-auto max-w-5xl px-4 sm:px-6">
+              <SectionHeading eyebrow={str(p.eyebrow) || undefined} title={str(p.headline)} />
+              {stats.length > 0 && <dl className="mt-10 grid grid-cols-2 gap-6 md:grid-cols-4">{stats.map((s) => <div key={`${s.value}${s.label}`}><dt className="text-xs text-ink-3">{s.label}</dt><dd className="font-heading text-3xl font-black">{s.value}</dd></div>)}</dl>}
+              {quotes.length > 0 && (
+                <div className="mt-10 grid gap-6 md:grid-cols-2">
+                  {quotes.map((q) => (
+                    <figure key={`${q.name}${q.quote?.slice(0, 20)}`} className="rounded border border-line bg-white p-7">
+                      <blockquote className="text-sm leading-relaxed">{locale === "ar" ? `«${q.quote}»` : `„${q.quote}“`}</blockquote>
+                      <figcaption className="mt-4 text-xs text-ink-3"><b className="text-ink">{q.name}</b>{q.role ? ` · ${q.role}` : ""}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        );
+      }
+      case "gallery": {
+        const items = arr<{ src?: string; alt?: string; caption?: string }>(p.items).filter((i) => i.src && /^(https:\/\/|\/)/.test(i.src));
+        if (!items.length) return null;
+        const ratio = p.aspect === "square" ? "aspect-square" : p.aspect === "wide" ? "aspect-video" : "aspect-[9/16]";
+        return (
+          <section key={block.id} className="py-16">
+            <div className="mx-auto max-w-7xl px-4 sm:px-6">
+              <SectionHeading eyebrow={str(p.eyebrow) || undefined} title={str(p.headline)} />
+              <div className={`mt-10 grid gap-4 ${p.aspect === "wide" ? "md:grid-cols-2" : "grid-cols-2 md:grid-cols-4"}`}>
+                {items.map((i) => <figure key={i.src}><img src={i.src} alt={i.alt ?? ""} loading="lazy" className={`${ratio} w-full rounded-[18px] object-cover`} />{i.caption && <figcaption className="mt-2 text-xs text-ink-3">{i.caption}</figcaption>}</figure>)}
+              </div>
+            </div>
+          </section>
+        );
+      }
+      case "text":
+        return (
+          <section key={block.id} className="py-16">
+            <div className={`mx-auto max-w-3xl px-4 sm:px-6 ${p.align === "center" ? "text-center" : ""}`}>
+              {str(p.eyebrow) && <p className="mb-3 font-heading text-xs font-medium uppercase tracking-[0.25em] text-ink-2">{str(p.eyebrow)}</p>}
+              {str(p.headline) && <h2 className="font-heading text-3xl font-black tracking-tight">{str(p.headline)}</h2>}
+              <div className="mt-5 space-y-4 text-base leading-relaxed text-ink-3">{str(p.body).split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</div>
+            </div>
+          </section>
+        );
+      case "faq": {
+        const items = arr<{ question?: string; answer?: string }>(p.items);
+        if (!items.length) return null;
+        return (
+          <section key={block.id} className="py-20">
+            <div className="mx-auto max-w-3xl px-4 sm:px-6">
+              <SectionHeading title={str(p.headline)} />
+              <div className="mt-10 space-y-4">
+                {items.map((f) => (
+                  <details key={f.question} className="group rounded border border-line bg-white px-6 py-5">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-heading text-sm font-bold">{f.question}<span aria-hidden="true" className="text-ink-3 transition-transform duration-200 group-open:rotate-45">＋</span></summary>
+                    <p className="mt-4 text-sm leading-relaxed text-ink-3">{f.answer}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+      }
+      case "offer": {
+        const c = cta(p.cta);
+        return (
+          <section key={block.id} className="py-16">
+            <div className="mx-auto max-w-3xl rounded-[24px] border-2 border-violet bg-white px-6 py-10 sm:px-10">
+              {str(p.eyebrow) && <p className="mb-3 font-heading text-xs font-medium uppercase tracking-[0.25em] text-violet">{str(p.eyebrow)}</p>}
+              <h2 className="font-heading text-3xl font-black tracking-tight">{str(p.headline)}</h2>
+              {str(p.body) && <p className="mt-4 text-ink-3">{str(p.body)}</p>}
+              {arr<string>(p.bullets).length > 0 && <ul className="mt-5 space-y-2 text-sm">{arr<string>(p.bullets).map((b) => <li key={b} className="flex gap-2"><span aria-hidden="true">✓</span>{b}</li>)}</ul>}
+              {c && <div className="mt-8"><Button c={c} /></div>}
+              {str(p.note) && <p className="mt-4 text-xs text-ink-3">{str(p.note)}</p>}
+            </div>
+          </section>
+        );
+      }
+      case "cta": {
+        const c = cta(p.cta);
+        return (
+          <section key={block.id} className="border-t border-line py-24">
+            <div className="mx-auto max-w-3xl px-5 text-center sm:px-8">
+              <BrandStar size={56} className="mx-auto mb-8" />
+              <h2 className="font-heading text-3xl font-black tracking-tight md:text-4xl">{str(p.headline)}</h2>
+              {str(p.subline) && <p className="mx-auto mt-5 max-w-lg text-base leading-relaxed text-ink-3">{str(p.subline)}</p>}
+              {c && <div className="mt-9 flex flex-wrap justify-center gap-4"><Button c={c} /></div>}
+              <a href={whatsappHref()} target="_blank" rel="noopener noreferrer" className="mt-6 inline-block text-sm text-ink-3 hover:text-ink hover:underline">{ui.whatsapp}</a>
+            </div>
+          </section>
+        );
+      }
+      case "packages": {
+        if (!hub) return null;
+        const keys = arr<string>(p.packageKeys);
+        const service = keys.length ? { ...hub, packages: keys.map((k) => hub.packages.find((x) => x.key === k)).filter((x) => x !== undefined) } : hub;
+        return <PackageSection key={block.id} slug={hub.slug} locale={locale} service={service} carry={carry} heading={{ eyebrow: str(p.eyebrow), title: str(p.headline), intro: str(p.intro) }} />;
+      }
+      case "portfolio": {
+        const projects = arr<string>(p.projectSlugs).map((s) => (locale === "ar" ? getProjectAr(s) : getProject(s))).filter((x) => x !== undefined);
+        if (!projects.length) return null;
+        return (
+          <section key={block.id} className="bg-paper-2 py-20 md:py-24">
+            <div className="mx-auto max-w-7xl px-4 sm:px-6">
+              <SectionHeading eyebrow={str(p.eyebrow) || undefined} title={str(p.headline)} />
+              <div className="mt-12 space-y-8">{projects.map((x, i) => <ProjectCard key={x.slug} project={x} locale={locale} reversed={i % 2 === 1} />)}</div>
+            </div>
+          </section>
+        );
+      }
+      case "form": {
+        const fields = arr<{ key?: string; label?: string; required?: boolean; options?: string[] }>(p.fields).filter((f) => typeof f.key === "string").map((f) => ({ key: f.key!, label: f.label || f.key!, required: Boolean(f.required), options: arr<string>(f.options) }));
+        return <LandingForm key={block.id} slug={page.slug} formKey={`form-${index}`} locale={locale === "ar" ? "ar" : "de"} headline={str(p.headline)} subline={str(p.subline)} fields={fields} submitLabel={str(p.submitLabel) || ui.request} successMessage={str(p.successMessage)} consentText={str(p.consentText)} preview={page.preview && !page.published} />;
+      }
+      default:
+        return null;
+    }
+  };
+
+  const sections = await Promise.all(page.blocks.map(render));
   return (
     <>
-      {page.status === "draft" && (
-        <div className="fixed inset-x-0 top-0 z-[60] bg-pink py-1.5 text-center text-xs font-bold text-white">{ui.draft}</div>
-      )}
-
-      <section className="relative overflow-hidden pt-36 pb-20 md:pt-44 md:pb-28">
-        <div aria-hidden="true" className="absolute inset-0" style={{ background: `radial-gradient(700px 400px at 80% 0%, ${ARROW_COLORS.sun}2a, transparent 65%), radial-gradient(500px 300px at 10% 90%, ${ARROW_COLORS.violet}14, transparent 65%)` }} />
-        <div className="relative mx-auto max-w-7xl px-4 sm:px-6">
-          <Reveal>
-            <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-ink-2">{page.hero.eyebrow}</p>
-            <h1 className="max-w-4xl text-4xl font-extrabold leading-[1.05] tracking-tight md:text-6xl">{page.hero.headline}</h1>
-            <p className="mt-7 max-w-2xl text-base leading-relaxed text-ink-3 md:text-lg">{page.hero.sub}</p>
-            <div className="mt-10 flex flex-wrap gap-4">
-              <ButtonLink href={primaryHref} variant="studio">{bookable ? page.hero.primary : ui.request}</ButtonLink>
-              {page.hero.secondary && hasPackages && <ButtonLink href="#pakete" variant="ghost">{page.hero.secondary}</ButtonLink>}
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      <section className="py-16 md:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <SectionHeading title={page.benefits.title} />
-          <div className="mt-12 grid gap-6 lg:grid-cols-3">
-            {page.benefits.items.map((b, i) => (
-              <Reveal key={b.h} delay={i * 0.1}>
-                <div className="h-full rounded border border-line bg-white p-8">
-                  <svg width="24" height="24" viewBox="0 0 100 100" aria-hidden="true" className="mb-5"><path d={ARROW_PATH} fill={[ARROW_COLORS.sun, ARROW_COLORS.pink, ARROW_COLORS.violet][i % 3]} transform={`rotate(${i * 72} 50 50)`} /></svg>
-                  <h2 className="font-heading text-lg font-bold">{b.h}</h2>
-                  <p className="mt-3.5 text-sm leading-relaxed text-ink-3">{b.b}</p>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {projects.length > 0 && (
-        <section className="bg-paper-2 py-20 md:py-24">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <SectionHeading title={ui.work} />
-            <div className="mt-12 space-y-8">{projects.map((p, i) => <ProjectCard key={p.slug} project={p} locale={page.locale} reversed={i % 2 === 1} />)}</div>
-          </div>
-        </section>
-      )}
-
-      <PackageSection slug={page.service} locale={page.locale} service={service} />
-
-      {page.testimonials.length > 0 && (
-        <section className="bg-paper-2 py-20">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6">
-            <SectionHeading title={ui.voices} />
-            <div className="mt-10 grid gap-6 md:grid-cols-2">
-              {page.testimonials.map((q) => (
-                <figure key={q.name} className="rounded border border-line bg-white p-7">
-                  <blockquote className="text-sm leading-relaxed">„{q.quote}“</blockquote>
-                  <figcaption className="mt-4 text-xs text-ink-3"><b className="text-ink">{q.name}</b>{q.role ? ` · ${q.role}` : ""}</figcaption>
-                </figure>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {page.faq.length > 0 && (
-        <section className="py-20">
-          <div className="mx-auto max-w-3xl px-4 sm:px-6">
-            <SectionHeading title={ui.faq} />
-            <div className="mt-10 space-y-4">
-              {page.faq.map((f) => (
-                <details key={f.q} className="group rounded border border-line bg-white px-6 py-5">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-heading text-sm font-bold">{f.q}<span aria-hidden="true" className="text-ink-3 transition-transform duration-200 group-open:rotate-45">＋</span></summary>
-                  <p className="mt-4 text-sm leading-relaxed text-ink-3">{f.a}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section className="border-t border-line py-24">
-        <div className="mx-auto max-w-3xl px-5 text-center sm:px-8">
-          <BrandStar size={56} className="mx-auto mb-8" />
-          <h2 className="font-heading text-3xl font-black tracking-tight md:text-4xl">{page.finalCta.title}</h2>
-          <p className="mx-auto mt-5 max-w-lg text-base leading-relaxed text-ink-3">{page.finalCta.text}</p>
-          <div className="mt-9 flex flex-wrap justify-center gap-4">
-            <ButtonLink href={primaryHref} variant="studio">{bookable ? page.hero.primary : ui.request}</ButtonLink>
-            <ButtonLink href={site.calendlyUrl} external variant="ghost">{ui.consultation}</ButtonLink>
-          </div>
-          <a href={whatsappHref()} target="_blank" rel="noopener noreferrer" className="mt-6 inline-block text-sm text-ink-3 hover:text-ink hover:underline">{ui.whatsapp}</a>
-        </div>
-      </section>
+      {page.preview && <div className="fixed inset-x-0 top-0 z-[60] bg-pink py-1.5 text-center text-xs font-bold text-white">{page.published ? ui.unpublished : ui.draft} · v{page.version}</div>}
+      {!page.preview && <LandingVisit slug={page.slug} />}
+      {sections}
     </>
   );
 }

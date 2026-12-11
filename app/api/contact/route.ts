@@ -3,6 +3,8 @@ import { INQUIRY_TOPICS, INQUIRY_TIMINGS } from "@/lib/inquiry-options";
 import { sendGraphMail, getGraphToken, verifyMailboxExists } from "@/lib/graph-mailer";
 import { internalInquiryEmailHtml, customerConfirmationEmailHtml } from "@/lib/inquiry-email";
 import { logContact, logContactError } from "@/lib/contact-logger";
+import { hubBookingCall, hubConfigured } from "@/lib/hub";
+import { sanitizeAttribution } from "@/lib/attribution";
 
 /**
  * Kontaktformular-Endpunkt: nimmt die Angaben des 3-Schritte-Formulars
@@ -83,6 +85,8 @@ type ContactBody = {
   email?: unknown;
   company?: unknown;
   phone?: unknown;
+  sourcePage?: unknown;
+  attribution?: unknown;
   hp?: unknown; // Honeypot — muss leer bleiben
 };
 
@@ -202,6 +206,18 @@ export async function POST(request: NextRequest) {
     // Nur bei Erfolg der internen Mail markieren -> ein fehlgeschlagener
     // Versuch darf sofort erneut probiert werden, kein Duplikat-Block.
     markSubmitted(dedupeKey);
+
+    // Lead im Hub-CRM: best effort. Die E-Mail ist bereits zugestellt; fällt der
+    // Hub aus, geht keine Anfrage verloren. Doppelte Anfragen führt der Hub zusammen.
+    if (hubConfigured()) {
+      const sourcePage = typeof body.sourcePage === "string" && body.sourcePage.startsWith("/") ? body.sourcePage.slice(0, 300) : undefined;
+      const res = await hubBookingCall("inquiries", {
+        method: "POST",
+        ip,
+        body: { name, email, company: company || undefined, phone: phone || undefined, topic: topic.label, timing: timing?.label, message, language: locale, sourcePage, attribution: sanitizeAttribution(body.attribution) },
+      });
+      if (!res.ok) logContactError(`[contact] hub lead not created: HTTP ${res.status}`);
+    }
 
     // Bestätigung an den Kunden: best effort. Ein Fehler hier darf die
     // bereits erfolgreich zugestellte interne Anfrage nicht rückgängig machen.

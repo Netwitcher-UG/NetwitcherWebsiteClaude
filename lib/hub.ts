@@ -94,17 +94,80 @@ export function parseHubServices(raw: unknown): HubService[] {
  * uses it so a customer never sees an outdated price before reserving. Content
  * pages use the 5-minute cache and simply hide packages when the Hub is down.
  */
-export async function getHubServices(options: { fresh?: boolean } = {}): Promise<HubService[] | null> {
+async function fetchCatalog(fresh: boolean): Promise<unknown | null> {
   const cfg = hubConfig();
   if (!cfg) return null;
   try {
     const res = await fetch(`${cfg.base}/api/public/website/catalog`, {
       headers: { authorization: `Bearer ${cfg.token}` },
-      ...(options.fresh ? { cache: "no-store" as const } : { next: { revalidate: 300, tags: ["hub-catalog"] } }),
+      ...(fresh ? { cache: "no-store" as const } : { next: { revalidate: 300, tags: ["hub-catalog"] } }),
+      signal: AbortSignal.timeout(4000),
+    });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getHubServices(options: { fresh?: boolean } = {}): Promise<HubService[] | null> {
+  const raw = await fetchCatalog(Boolean(options.fresh));
+  return raw ? parseHubServices(raw) : null;
+}
+
+export type HubLandingRef = { slug: string; language: string; noindex: boolean; publishedAt: string | null };
+
+/** Published website landing pages, for the sitemap. */
+export async function getHubLandingRefs(): Promise<HubLandingRef[]> {
+  const list = ((await fetchCatalog(false)) as { landingPages?: unknown } | null)?.landingPages;
+  if (!Array.isArray(list)) return [];
+  return list.filter((l): l is HubLandingRef => !!l && typeof l.slug === "string" && /^[a-z0-9-]{1,120}$/.test(l.slug) && typeof l.language === "string").map((l) => ({ slug: l.slug, language: l.language, noindex: Boolean(l.noindex), publishedAt: typeof l.publishedAt === "string" ? l.publishedAt : null }));
+}
+
+/** A landing page block as the Hub publishes it. Unknown types are skipped by the renderer. */
+export type HubBlock = { id: string; type: string; props: Record<string, unknown> };
+export type HubLandingPage = {
+  slug: string;
+  language: string;
+  title: string;
+  channel: string | null;
+  service: string | null;
+  version: number;
+  preview: boolean;
+  published: boolean;
+  seo: { title: string; description: string; ogImage: string; noindex: boolean };
+  blocks: HubBlock[];
+};
+
+/**
+ * One landing page. Published pages are cached for a minute, so a publish or
+ * rollback in the Hub shows up without a redeploy; previews are never cached.
+ */
+export async function getHubLandingPage(slug: string, preview?: string | null): Promise<HubLandingPage | null> {
+  const cfg = hubConfig();
+  if (!cfg || !/^[a-z0-9-]{1,120}$/.test(slug)) return null;
+  const token = preview && /^[A-Za-z0-9_-]{10,80}$/.test(preview) ? preview : null;
+  try {
+    const res = await fetch(`${cfg.base}/api/public/website/landing-pages/${slug}${token ? `?preview=${encodeURIComponent(token)}` : ""}`, {
+      headers: { authorization: `Bearer ${cfg.token}` },
+      ...(token ? { cache: "no-store" as const } : { next: { revalidate: 60, tags: [`hub-landing-${slug}`] } }),
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;
-    return parseHubServices(await res.json());
+    const p = ((await res.json()) as { page?: Partial<HubLandingPage> }).page;
+    if (!p || typeof p.slug !== "string" || !Array.isArray(p.blocks)) return null;
+    const seo = (p.seo ?? {}) as Partial<HubLandingPage["seo"]>;
+    return {
+      slug: p.slug,
+      language: p.language === "ar" ? "ar" : p.language === "en" ? "en" : "de",
+      title: String(p.title ?? ""),
+      channel: typeof p.channel === "string" ? p.channel : null,
+      service: typeof p.service === "string" ? p.service : null,
+      version: Number(p.version ?? 0),
+      preview: Boolean(p.preview),
+      published: Boolean(p.published),
+      seo: { title: String(seo.title ?? ""), description: String(seo.description ?? ""), ogImage: String(seo.ogImage ?? ""), noindex: Boolean(seo.noindex) },
+      blocks: p.blocks.filter((b): b is HubBlock => !!b && typeof b === "object" && typeof (b as HubBlock).type === "string" && typeof (b as HubBlock).id === "string" && !!(b as HubBlock).props),
+    };
   } catch {
     return null;
   }
@@ -120,7 +183,7 @@ export function visitorIp(request: Request): string {
 }
 
 /** Forwards one booking call to the Hub. Never cached; the Hub's answer is passed through as-is. */
-export async function hubBookingCall(path: "availability" | "reservations" | "checkout", init: { method: "GET" | "POST"; query?: URLSearchParams; body?: unknown; ip: string }): Promise<Response> {
+export async function hubBookingCall(path: "availability" | "reservations" | "checkout" | "landing-visits" | "landing-forms" | "inquiries", init: { method: "GET" | "POST"; query?: URLSearchParams; body?: unknown; ip: string; userAgent?: string | null }): Promise<Response> {
   const cfg = hubConfig();
   if (!cfg) return Response.json({ ok: false, error: "unavailable" }, { status: 503 });
   try {
@@ -128,7 +191,7 @@ export async function hubBookingCall(path: "availability" | "reservations" | "ch
     const res = await fetch(url, {
       method: init.method,
       cache: "no-store",
-      headers: { authorization: `Bearer ${cfg.token}`, "x-client-ip": init.ip, ...(init.body ? { "content-type": "application/json" } : {}) },
+      headers: { authorization: `Bearer ${cfg.token}`, "x-client-ip": init.ip, ...(init.userAgent ? { "x-client-ua": init.userAgent.slice(0, 300) } : {}), ...(init.body ? { "content-type": "application/json" } : {}) },
       body: init.body ? JSON.stringify(init.body) : undefined,
       signal: AbortSignal.timeout(path === "checkout" ? 20000 : 12000),
     });

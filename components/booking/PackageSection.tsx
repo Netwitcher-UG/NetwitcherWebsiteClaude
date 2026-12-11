@@ -16,10 +16,10 @@ const COPY = {
  * hard-coded here: without published packages (or while the Hub is
  * unreachable) the section renders nothing and the page keeps its other CTAs.
  */
-export async function PackageSection({ slug, locale, service: given, id = "pakete" }: { slug: string; locale: Locale; service?: HubService | null; id?: string }) {
+export async function PackageSection({ slug, locale, service: given, id = "pakete", heading, carry }: { slug: string; locale: Locale; service?: HubService | null; id?: string; heading?: { eyebrow?: string; title?: string; intro?: string }; carry?: Record<string, string> }) {
   const service = given === undefined ? await getHubService(slug) : given;
   if (!service || service.packages.length === 0) return null;
-  const c = COPY[locale];
+  const c = { ...COPY[locale], ...Object.fromEntries(Object.entries(heading ?? {}).filter(([, v]) => v)) };
   const t = bookingText(locale);
   const bookable = service.booking.bookable;
   return (
@@ -50,7 +50,7 @@ export async function PackageSection({ slug, locale, service: given, id = "paket
                   )}
                   <div className="mt-auto pt-7">
                     <ButtonLink
-                      href={bookable ? bookingHref(locale, service.slug, p.key) : `${withLocale("/kontakt", locale)}?service=${encodeURIComponent(pick(service.name, "de"))}`}
+                      href={bookable ? bookingHref(locale, service.slug, p.key, carry) : `${withLocale("/kontakt", locale)}?service=${encodeURIComponent(pick(service.name, "de"))}`}
                       variant={p.highlighted ? "primary" : "ghost"}
                       className="w-full"
                     >

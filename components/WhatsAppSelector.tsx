@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { track } from "@/lib/track";
 import { usePathname } from "next/navigation";
 import type { Locale } from "@/lib/i18n/locale";
 import type { WaConfig, WaOption, WaText } from "@/lib/whatsapp";
@@ -24,10 +25,6 @@ export function waHref(option: WaOption, locale: Locale, packageName?: string | 
   return `https://wa.me/${option.phoneNumber}?text=${encodeURIComponent(text)}`;
 }
 
-/** Hook for analytics: nothing leaves the browser unless a consented tracker listens. */
-function track(event: string, detail: Record<string, string>) {
-  window.dispatchEvent(new CustomEvent("netwitcher:track", { detail: { event, ...detail } }));
-}
 
 const ICONS: Record<string, string> = {
   camera: "M4 8h3l2-2.5h6L17 8h3v11H4z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",

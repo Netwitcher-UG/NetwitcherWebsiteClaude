@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { hubBookingCall, visitorIp } from "@/lib/hub";
+import { sanitizeAttribution } from "@/lib/attribution";
 import { forbidden, rateLimited, sameOrigin, tooMany } from "@/lib/booking-guard";
 
 export const runtime = "nodejs";
@@ -44,6 +45,8 @@ export async function POST(request: NextRequest) {
   if (!EMAIL.test(customer.email)) fields.push("customer.email");
   if (b.acceptTerms !== true) fields.push("acceptTerms");
   if (fields.length) return Response.json({ ok: false, error: "invalid", fields }, { status: 400 });
+  // Campaign labels only; re-validated here and again in the Hub. Never affects price or availability.
+  const attribution = sanitizeAttribution(b.attribution);
   const language = b.language === "ar" ? "ar" : b.language === "en" ? "en" : "de";
-  return hubBookingCall("reservations", { method: "POST", ip, body: { service, ...(pkg ? { package: pkg } : {}), start: new Date(start).toISOString(), language, customer } });
+  return hubBookingCall("reservations", { method: "POST", ip, body: { service, ...(pkg ? { package: pkg } : {}), start: new Date(start).toISOString(), language, customer, ...(attribution ? { attribution } : {}) } });
 }

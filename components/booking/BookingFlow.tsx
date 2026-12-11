@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { attributionFromParams, type Attribution } from "@/lib/attribution";
+import { track } from "@/lib/track";
 import type { HubPackage, HubService } from "@/lib/hub";
 import type { Locale } from "@/lib/i18n/locale";
 import { bookingText, formatMoney, pick } from "@/lib/booking-i18n";
@@ -60,6 +62,12 @@ export function BookingFlow({
   const [held, setHeld] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // Campaign parameters from this page's URL, sent once with the reservation. Not stored on the device.
+  const attribution = useRef<Attribution | null>(null);
+  useEffect(() => {
+    attribution.current = attributionFromParams(new URLSearchParams(window.location.search));
+    track("booking_started", { service: service.slug, ...(attribution.current?.landingPage ? { landingPage: attribution.current.landingPage } : {}) });
+  }, [service.slug]);
 
   const timeZone = availability?.timezone ?? "Europe/Berlin";
   const needsAddress = service.booking.locationType === "CUSTOMER_SITE";
@@ -69,6 +77,8 @@ export function BookingFlow({
   const instantFree = dueNow === 0 && !requestMode && service.salesMode === "FREE_CONSULTATION";
 
   const goTo = (next: Step) => {
+    if (next === "time" && pkgKey) track("package_selected", { service: service.slug, package: pkgKey });
+    if (next === "details" && slot) track("time_selected", { service: service.slug });
     setError(null);
     setStep(next);
     requestAnimationFrame(() => headingRef.current?.focus());
@@ -139,6 +149,7 @@ export function BookingFlow({
     } catch {
       /* private mode: the cancel page then offers a fresh booking instead */
     }
+    track("checkout_started", { service: service.slug });
     const res = await fetch("/api/booking/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ reference, email, locale }) });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.ok && typeof data.url === "string" && data.url.startsWith("https://")) {
@@ -165,6 +176,7 @@ export function BookingFlow({
         language: locale,
         acceptTerms: details.acceptTerms,
         website_url: details.website_url,
+        attribution: attribution.current ?? undefined,
         customer: {
           customerType: details.customerType,
           firstName: details.firstName,
