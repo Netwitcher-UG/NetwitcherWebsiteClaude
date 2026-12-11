@@ -7,12 +7,19 @@ import { Reveal } from "@/components/Reveal";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ServiceCard } from "@/components/ServiceCard";
 import { ARROW_COLORS, ARROW_PATH } from "@/components/arrows";
+import { PackageSection } from "@/components/booking/PackageSection";
+import { getHubService } from "@/lib/hub";
+import { bookingHref } from "@/lib/booking-links";
 import { ServiceIcon } from "@/components/icons";
 import { leistungenServices, getService } from "@/lib/services";
 import { site } from "@/lib/site";
 
+// Packages come from Witcher Hub: refresh every 5 minutes.
+export const revalidate = 300;
+
 export function generateStaticParams() {
-  return leistungenServices.map((s) => ({ slug: s.slug }));
+  // foto-videoproduktion has its own page (components/production).
+  return leistungenServices.filter((s) => s.slug !== "foto-videoproduktion").map((s) => ({ slug: s.slug }));
 }
 
 export async function generateMetadata({
@@ -39,6 +46,12 @@ export default async function ServicePage({
   if (!service || service.slug === "studio") notFound();
 
   const accent = ARROW_COLORS[service.color];
+
+  // Packages and bookability come from Witcher Hub; without them the page keeps its contact CTAs.
+
+  const hub = await getHubService(service.slug);
+
+  const bookable = Boolean(hub?.booking.bookable);
   const related = leistungenServices
     .filter((s) => s.slug !== service.slug)
     .slice(0, 3);
@@ -102,7 +115,7 @@ export default async function ServicePage({
                   {service.hero.intro}
                 </p>
                 <div className="mt-9 flex flex-wrap gap-4">
-                  <ButtonLink href={`/kontakt?service=${encodeURIComponent(service.navTitle)}`}>
+                  <ButtonLink href={bookable ? bookingHref("de", service.slug) : `/kontakt?service=${encodeURIComponent(service.navTitle)}`}>
                     {service.cta}
                   </ButtonLink>
                   <ButtonLink href="/kontakt#termin" variant="ghost">
@@ -153,6 +166,9 @@ export default async function ServicePage({
           </ul>
         </div>
       </section>
+
+      {/* Pakete (Witcher Hub) */}
+      <PackageSection slug={service.slug} locale="de" service={hub} />
 
       {/* FAQ */}
       <section className="py-20 md:py-28">

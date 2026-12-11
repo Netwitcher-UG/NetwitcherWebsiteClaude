@@ -1,0 +1,56 @@
+import { ButtonLink } from "@/components/Button";
+import { BookingFlow } from "@/components/booking/BookingFlow";
+import { getHubService, getHubServices } from "@/lib/hub";
+import { bookingText, pick } from "@/lib/booking-i18n";
+import { withLocale, type Locale } from "@/lib/i18n/locale";
+import { site, whatsappHref } from "@/lib/site";
+
+const SLUG = /^[a-z0-9-]{2,80}$/;
+
+/**
+ * Server shell of the booking flow, shared by /buchen and /ar/buchen. Reads the
+ * catalogue fresh (no cache), so the visitor never starts from an outdated
+ * price. When the Hub is unreachable or the service is not bookable online, it
+ * offers the consultation, contact and WhatsApp paths instead.
+ */
+export async function BookingPage({ locale, searchParams }: { locale: Locale; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const t = bookingText(locale);
+  const sp = await searchParams;
+  const slug = typeof sp.service === "string" && SLUG.test(sp.service) ? sp.service : null;
+  const pkg = typeof sp.package === "string" && SLUG.test(sp.package) ? sp.package : null;
+
+  let service = slug ? await getHubService(slug, { fresh: true }) : null;
+  if (!slug) {
+    // Without a service: the first bookable one, if there is exactly one.
+    const bookable = (await getHubServices({ fresh: true }))?.filter((s) => s.booking.bookable) ?? [];
+    service = bookable.length === 1 ? bookable[0] : null;
+  }
+  const bookable = service && service.booking.bookable;
+
+  return (
+    <section className="pt-32 pb-24 md:pt-40">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <p className="mb-3 font-heading text-xs font-medium uppercase tracking-[0.25em] text-violet">{t.pageTitle}</p>
+        <h1 className="mb-10 text-3xl font-extrabold tracking-tight md:text-4xl">{service ? pick(service.name, locale) : t.pageTitle}</h1>
+        {bookable ? (
+          <BookingFlow
+            locale={locale}
+            service={service!}
+            initialPackage={pkg}
+            links={{ terms: withLocale("/agb", locale), privacy: withLocale("/datenschutz", locale), consultation: site.calendlyUrl, contact: withLocale("/kontakt", locale) }}
+          />
+        ) : (
+          <div className="max-w-2xl rounded border border-line bg-white p-8">
+            <h2 className="font-heading text-xl font-extrabold">{service ? t.notBookableTitle : t.unavailableTitle}</h2>
+            <p className="mt-3 text-sm leading-relaxed text-ink-3">{service ? t.notBookableBody : t.unavailableBody}</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <ButtonLink href={site.calendlyUrl} external>{t.consultation}</ButtonLink>
+              <ButtonLink href={`${withLocale("/kontakt", locale)}${service ? `?service=${encodeURIComponent(pick(service.name, "de"))}` : ""}`} variant="ghost">{t.contact}</ButtonLink>
+              <ButtonLink href={whatsappHref()} variant="whatsapp" external>{t.whatsapp}</ButtonLink>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

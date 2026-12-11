@@ -5,6 +5,7 @@ import { portfolioProjects } from "@/lib/portfolio";
 import { portfolioProjectsAr } from "@/lib/portfolio.ar";
 import { leistungenServices } from "@/lib/services";
 import { leistungenServicesAr } from "@/lib/services.ar";
+import { indexableLandingPages } from "@/lib/landing-pages";
 import { site } from "@/lib/site";
 
 /** Jeder Eintrag bekommt via alternates.languages einen hreflang-Verweis
@@ -73,8 +74,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entryAr(`/portfolio/${p.slug}`, `/portfolio/${p.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.8 })
   );
 
+  // Campaign pages: only published, indexable ones; drafts, channel variants and
+  // booking/payment pages stay out of the sitemap.
+  const landing = indexableLandingPages().map((p) => ({
+    url: `${site.url}${p.locale === "ar" ? "/ar" : ""}/lp/${p.slug}`,
+    lastModified: now,
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
+
   return [
     ...staticPages,
+    ...landing,
     ...servicePages,
     ...projects,
     ...posts,
