@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ButtonLink } from "@/components/Button";
 import { FinalCTA } from "@/components/FinalCTA";
+import { PackageSection } from "@/components/booking/PackageSection";
 import { Reveal } from "@/components/Reveal";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ARROW_COLORS, ARROW_PATH } from "@/components/arrows";
@@ -27,7 +28,7 @@ const studioAngebote = [
   { title: "Content für Webseiten & Landingpages", text: "Header-Bilder, Team-Fotos und Produktvisuals, die deine Website vom Template zum Markenauftritt machen.", color: "mint" },
 ] as const;
 
-export default function StudioPage() {
+export default async function StudioPage() {
   return (
     <>
       {/* Hero */}
@@ -196,6 +197,7 @@ export default function StudioPage() {
         </div>
       </section>
 
+      <PackageSection slug="studio" locale="de" />
       <FinalCTA
         title="Dein Produkt verdient bessere Bilder."
         text="Erzähl uns, was du verkaufst. Wir zeigen dir, wie es im richtigen Licht aussieht. Erstgespräch und Konzeptidee sind kostenlos."

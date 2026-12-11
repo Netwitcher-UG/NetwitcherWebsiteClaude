@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TrustPanel } from "@/components/booking/TrustPanel";
 import { attributionFromParams, type Attribution } from "@/lib/attribution";
 import { track } from "@/lib/track";
 import type { HubPackage, HubService } from "@/lib/hub";
@@ -76,8 +77,8 @@ export function BookingFlow({
   const willPay = dueNow > 0 && !requestMode;
   const instantFree = dueNow === 0 && !requestMode && service.salesMode === "FREE_CONSULTATION";
 
-  const goTo = (next: Step) => {
-    if (next === "time" && pkgKey) track("package_selected", { service: service.slug, package: pkgKey });
+  const goTo = (next: Step, chosenPackage: string | null = pkgKey) => {
+    if (next === "time" && chosenPackage) track("package_selected", { service: service.slug, package: chosenPackage });
     if (next === "details" && slot) track("time_selected", { service: service.slug });
     setError(null);
     setStep(next);
@@ -333,7 +334,7 @@ export function BookingFlow({
                   <button
                     key={p.key}
                     type="button"
-                    onClick={() => { setPkgKey(p.key); setSlot(null); }}
+                    onClick={() => { setPkgKey(p.key); setSlot(null); goTo("time", p.key); }}
                     aria-pressed={selected}
                     className={`relative rounded border-2 bg-white p-6 text-start transition ${selected ? "border-violet shadow-lg shadow-violet/10" : "border-line hover:border-ink/30"}`}
                   >
@@ -509,6 +510,7 @@ export function BookingFlow({
             </button>
           )}
         </div>
+        <div className="mt-10 border-t border-line pt-8 lg:hidden"><TrustPanel locale={locale} compact /></div>
       </div>
 
       <aside className="hidden lg:block">
@@ -516,6 +518,7 @@ export function BookingFlow({
           <h2 className="mb-4 font-heading text-sm font-bold uppercase tracking-[0.15em] text-ink-3">{t.summary}</h2>
           {summary}
         </div>
+        <div className="mt-6"><TrustPanel locale={locale} /></div>
       </aside>
     </div>
   );

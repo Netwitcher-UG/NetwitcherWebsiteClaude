@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ButtonLink } from "@/components/Button";
 import { FinalCTA } from "@/components/FinalCTA";
+import { PackageSection } from "@/components/booking/PackageSection";
 import { Reveal } from "@/components/Reveal";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ARROW_COLORS, ARROW_PATH } from "@/components/arrows";
@@ -28,7 +29,7 @@ const studioAngebote = [
   { title: "محتوى للمواقع وصفحات الهبوط", text: "صور رئيسية وصور فريق وعناصر بصرية للمنتج تحوّل موقعك من قالب جاهز إلى هوية علامة حقيقية.", color: "mint" },
 ] as const;
 
-export default function StudioPageAr() {
+export default async function StudioPageAr() {
   return (
     <>
       {/* Hero */}
@@ -196,6 +197,7 @@ export default function StudioPageAr() {
         </div>
       </section>
 
+      <PackageSection slug="studio" locale="ar" />
       <FinalCTA
         title="منتجك يستحق صوراً أفضل."
         text="أخبرنا عن منتجك وما تريد تحقيقه، وسنقترح الطريقة الأنسب لإظهاره بصريًا وإنتاج محتوى يخدم أهدافك."

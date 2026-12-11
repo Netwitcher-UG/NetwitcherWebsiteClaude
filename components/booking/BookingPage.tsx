@@ -1,5 +1,7 @@
 import { ButtonLink } from "@/components/Button";
 import { BookingFlow } from "@/components/booking/BookingFlow";
+import { BookingChooser } from "@/components/booking/BookingChooser";
+import type { HubService } from "@/lib/hub";
 import { getHubService, getHubServices } from "@/lib/hub";
 import { bookingText, pick } from "@/lib/booking-i18n";
 import { withLocale, type Locale } from "@/lib/i18n/locale";
@@ -20,10 +22,12 @@ export async function BookingPage({ locale, searchParams }: { locale: Locale; se
   const pkg = typeof sp.package === "string" && SLUG.test(sp.package) ? sp.package : null;
 
   let service = slug ? await getHubService(slug, { fresh: true }) : null;
+  let choices: HubService[] = [];
   if (!slug) {
-    // Without a service: the first bookable one, if there is exactly one.
-    const bookable = (await getHubServices({ fresh: true }))?.filter((s) => s.booking.bookable) ?? [];
-    service = bookable.length === 1 ? bookable[0] : null;
+    // Without a service: the only bookable one directly, otherwise a chooser with every bookable package.
+    const bookable = (await getHubServices({ fresh: true }))?.filter((s) => s.booking.bookable && s.packages.length > 0) ?? [];
+    if (bookable.length === 1) service = bookable[0];
+    else choices = bookable;
   }
   const bookable = service && service.booking.bookable;
 
@@ -32,7 +36,9 @@ export async function BookingPage({ locale, searchParams }: { locale: Locale; se
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <p className="mb-3 font-heading text-xs font-medium uppercase tracking-[0.25em] text-violet">{t.pageTitle}</p>
         <h1 className="mb-10 text-3xl font-extrabold tracking-tight md:text-4xl">{service ? pick(service.name, locale) : t.pageTitle}</h1>
-        {bookable ? (
+        {choices.length > 1 ? (
+          <BookingChooser locale={locale} services={choices} />
+        ) : bookable ? (
           <BookingFlow
             locale={locale}
             service={service!}
