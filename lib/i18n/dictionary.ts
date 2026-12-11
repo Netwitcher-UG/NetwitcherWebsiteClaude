@@ -51,6 +51,9 @@ export type Dictionary = {
     ariaLabel: string;
     tooltip: string;
     defaultMessage: string;
+    close: string;
+    hint: string;
+    packagePrefix: string;
   };
   notFound: {
     title: string;
@@ -163,6 +166,9 @@ export const de: Dictionary = {
   whatsapp: {
     ariaLabel: "Per WhatsApp schreiben",
     tooltip: "Direkt per WhatsApp schreiben",
+    close: "Schließen",
+    hint: "WhatsApp öffnet sich mit einer vorbereiteten Nachricht – du entscheidest, ob du sie sendest.",
+    packagePrefix: "Paket:",
     defaultMessage:
       "Hallo Netwitcher! Ich interessiere mich für Content & Marketing und hätte gern ein kostenloses Erstgespräch.",
   },
@@ -285,6 +291,9 @@ export const ar: Dictionary = {
   whatsapp: {
     ariaLabel: "راسلنا عبر واتساب",
     tooltip: "راسلنا مباشرة عبر واتساب",
+    close: "إغلاق",
+    hint: "سيفتح واتساب برسالة جاهزة — وأنت من يقرر إرسالها.",
+    packagePrefix: "الباقة:",
     defaultMessage:
       "مرحباً نتويتشر! أنا مهتم بخدمات المحتوى والتسويق، وأود حجز مكالمة تعارف مجانية.",
   },
