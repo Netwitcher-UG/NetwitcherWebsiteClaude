@@ -42,8 +42,8 @@ export async function PackageSection({ slug, locale, service: given, id = "paket
                       <li key={k} className="flex gap-2.5"><span aria-hidden="true" className="text-violet">✓</span>{pick(d, locale)}</li>
                     ))}
                     {p.durationMinutes && <li className="flex gap-2.5 text-ink-3"><span aria-hidden="true">·</span>{t.duration(p.durationMinutes)}</li>}
-                    {p.revisions !== null && <li className="flex gap-2.5 text-ink-3"><span aria-hidden="true">·</span>{t.revisions(p.revisions)}</li>}
-                    {p.deliveryDays !== null && <li className="flex gap-2.5 text-ink-3"><span aria-hidden="true">·</span>{t.deliveryDays(p.deliveryDays)}</li>}
+                    {p.revisions !== null && p.revisions > 0 && <li className="flex gap-2.5 text-ink-3"><span aria-hidden="true">·</span>{t.revisions(p.revisions)}</li>}
+                    {p.deliveryDays !== null && p.deliveryDays > 0 && <li className="flex gap-2.5 text-ink-3"><span aria-hidden="true">·</span>{t.deliveryDays(p.deliveryDays)}</li>}
                   </ul>
                   {priced && p.paymentMode !== "FULL" && Number(p.pricing.dueNow) > 0 && (
                     <p className="mt-4 text-xs text-ink-3">{t.dueNowDeposit(formatMoney(p.pricing.dueNow, p.pricing.currency, locale))}</p>

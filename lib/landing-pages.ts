@@ -15,6 +15,20 @@ export async function loadLandingPage(slug: string, locale: Locale, preview: str
   return (page.language === "ar") === (locale === "ar") ? page : null;
 }
 
+/**
+ * Where a page really lives when it was opened under the other language
+ * prefix (an Arabic page at /lp/x, or a German one at /ar/lp/x). Null when the
+ * page does not exist or is already at the right address.
+ */
+export async function landingLocaleRedirect(slug: string, locale: Locale, sp: Record<string, string | string[] | undefined>): Promise<string | null> {
+  const page = await getHubLandingPage(slug, typeof sp.preview === "string" ? sp.preview : undefined);
+  if (!page || (page.language === "ar") === (locale === "ar")) return null;
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) if (typeof v === "string") search.append(k, v);
+  const q = search.toString();
+  return `${landingPath(slug, page.language === "ar" ? "ar" : "de")}${q ? `?${q}` : ""}`;
+}
+
 export function landingPath(slug: string, locale: Locale): string {
   return `${locale === "ar" ? "/ar" : ""}/lp/${slug}`;
 }

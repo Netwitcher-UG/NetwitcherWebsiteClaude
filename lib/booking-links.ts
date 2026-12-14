@@ -9,3 +9,11 @@ export function bookingHref(locale: Locale, service: string, pkg?: string | null
   const q = new URLSearchParams({ service, ...(pkg ? { package: pkg } : {}), ...carry });
   return withLocale(`/buchen?${q}`, locale);
 }
+
+/** Website slug of the free consultation in the Hub catalogue. */
+export const CONSULTATION_SERVICE = "erstgespraech";
+
+/** The free consultation, booked on the site (no Google appointment page). */
+export function consultationHref(locale: Locale): string {
+  return bookingHref(locale, CONSULTATION_SERVICE);
+}

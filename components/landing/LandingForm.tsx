@@ -12,12 +12,14 @@ const COPY = {
 } as const;
 
 /** The Hub's form block on the website: the inquiry becomes a lead in the Hub CRM. */
-export function LandingForm({ slug, formKey, locale, headline, subline, fields, submitLabel, successMessage, consentText, preview }: { slug: string; formKey: string; locale: "de" | "ar"; headline: string; subline: string; fields: Field[]; submitLabel: string; successMessage: string; consentText: string; preview: boolean }) {
+export function LandingForm({ slug, formKey, locale, headline, subline, fields, submitLabel, successMessage, consentText, newsletterConsentText, preview }: { slug: string; formKey: string; locale: "de" | "ar"; headline: string; subline: string; fields: Field[]; submitLabel: string; successMessage: string; consentText: string; newsletterConsentText: string; preview: boolean }) {
   const c = COPY[locale];
   const id = useId();
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error" | "tooMany">("idle");
   const [consent, setConsent] = useState(false);
   const [consentError, setConsentError] = useState(false);
+  // Optional marketing consent: separate from the inquiry, never pre-ticked.
+  const [newsletter, setNewsletter] = useState(false);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -26,7 +28,7 @@ export function LandingForm({ slug, formKey, locale, headline, subline, fields, 
     setState("sending");
     const form = new FormData(e.currentTarget);
     const data = Object.fromEntries(fields.map((f) => [f.key, String(form.get(f.key) ?? "")]));
-    const res = await fetch("/api/landing/form", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, formKey, data, consentGiven: true, consentText, language: locale, website_url: String(form.get("website_url") ?? ""), attribution: attributionFromParams(new URLSearchParams(window.location.search)) }) }).catch(() => null);
+    const res = await fetch("/api/landing/form", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, formKey, data, consentGiven: true, consentText, newsletterOptIn: Boolean(newsletterConsentText) && newsletter, language: locale, website_url: String(form.get("website_url") ?? ""), attribution: attributionFromParams(new URLSearchParams(window.location.search)) }) }).catch(() => null);
     const body = res ? await res.json().catch(() => ({})) : {};
     if (res?.ok && body.ok) {
       track("consultation_submitted", { landingPage: slug });
@@ -60,6 +62,12 @@ export function LandingForm({ slug, formKey, locale, headline, subline, fields, 
               <input id={`${id}-consent`} type="checkbox" checked={consent} onChange={(e) => { setConsent(e.target.checked); setConsentError(false); }} className="mt-0.5" aria-invalid={consentError} />
               <span>{consentText}</span>
             </label>
+            {newsletterConsentText && (
+              <label htmlFor={`${id}-newsletter`} className="flex items-start gap-3 text-xs leading-relaxed text-ink-3">
+                <input id={`${id}-newsletter`} type="checkbox" checked={newsletter} onChange={(e) => setNewsletter(e.target.checked)} className="mt-0.5" />
+                <span>{newsletterConsentText}</span>
+              </label>
+            )}
             {consentError && <p className="text-sm text-pink" role="alert">{c.consentRequired}</p>}
             {(state === "error" || state === "tooMany") && <p className="text-sm text-pink" role="alert">{state === "tooMany" ? c.tooMany : c.error}</p>}
             <button type="submit" disabled={state === "sending"} className="rounded-full bg-ink px-6 py-3 font-heading text-sm font-bold text-white disabled:opacity-60">{state === "sending" ? c.sending : submitLabel}</button>

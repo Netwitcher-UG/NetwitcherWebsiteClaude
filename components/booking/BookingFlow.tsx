@@ -49,6 +49,8 @@ export function BookingFlow({
   const [step, setStep] = useState<Step>(() => (hasPackages && !service.packages.some((p) => p.key === initialPackage) ? "package" : "time"));
   const [pkgKey, setPkgKey] = useState<string | null>(() => (service.packages.find((p) => p.key === initialPackage) ?? (service.packages.length === 1 ? service.packages[0] : null))?.key ?? null);
   const pkg: HubPackage | null = service.packages.find((p) => p.key === pkgKey) ?? null;
+  // A link (ad, landing page) asked for a package that is no longer offered: say so instead of silently switching.
+  const missingPackage = Boolean(initialPackage) && hasPackages && !service.packages.some((p) => p.key === initialPackage);
 
   const [offset, setOffset] = useState(0);
   const [availability, setAvailability] = useState<Availability | null>(null);
@@ -327,6 +329,7 @@ export function BookingFlow({
         {step === "package" && (
           <section aria-labelledby="bk-h">
             <h2 id="bk-h" ref={headingRef} tabIndex={-1} className="mb-6 font-heading text-xl font-extrabold outline-none">{t.choosePackage}</h2>
+            {missingPackage && <p role="status" className="-mt-3 mb-6 rounded border border-line bg-paper-2 p-4 text-sm text-ink-3">{t.packageUnavailable}</p>}
             <div className="grid gap-4 md:grid-cols-2">
               {service.packages.map((p) => {
                 const selected = p.key === pkgKey;
@@ -348,8 +351,8 @@ export function BookingFlow({
                     <ul className="mt-4 space-y-1.5 text-sm">
                       {p.deliverables.map((d, i) => <li key={i} className="flex gap-2"><span aria-hidden="true" className="text-violet">✓</span>{pick(d, locale)}</li>)}
                       {p.durationMinutes && <li className="flex gap-2 text-ink-3"><span aria-hidden="true">·</span>{t.duration(p.durationMinutes)}</li>}
-                      {p.revisions !== null && <li className="flex gap-2 text-ink-3"><span aria-hidden="true">·</span>{t.revisions(p.revisions)}</li>}
-                      {p.deliveryDays !== null && <li className="flex gap-2 text-ink-3"><span aria-hidden="true">·</span>{t.deliveryDays(p.deliveryDays)}</li>}
+                      {p.revisions !== null && p.revisions > 0 && <li className="flex gap-2 text-ink-3"><span aria-hidden="true">·</span>{t.revisions(p.revisions)}</li>}
+                      {p.deliveryDays !== null && p.deliveryDays > 0 && <li className="flex gap-2 text-ink-3"><span aria-hidden="true">·</span>{t.deliveryDays(p.deliveryDays)}</li>}
                     </ul>
                     {p.paymentMode !== "FULL" && p.paymentMode !== "FREE" && Number(p.pricing.dueNow) > 0 && (
                       <span className="mt-4 block text-xs text-ink-3">{t.dueNowDeposit(formatMoney(p.pricing.dueNow, p.pricing.currency, locale))}</span>

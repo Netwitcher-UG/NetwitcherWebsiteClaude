@@ -14,6 +14,7 @@ import { getServiceAr } from "@/lib/services.ar";
 import { getProject } from "@/lib/portfolio";
 import { getProjectAr } from "@/lib/portfolio.ar";
 import { site, whatsappHref } from "@/lib/site";
+import { consultationHref } from "@/lib/booking-links";
 
 export const PRODUCTION_SLUG = "foto-videoproduktion";
 
@@ -269,7 +270,7 @@ export async function ContentProductionPage({ locale }: { locale: Locale }) {
             <p className="mx-auto mt-5 max-w-lg text-base leading-relaxed text-ink-3">{c.finalText}</p>
             <div className="mt-9 flex flex-wrap justify-center gap-4">
               <ButtonLink href={primaryHref} variant="studio">{bookable ? c.primary : c.primaryRequest}</ButtonLink>
-              <ButtonLink href={site.calendlyUrl} external variant="ghost">{c.consultation}</ButtonLink>
+              <ButtonLink href={consultationHref(locale)} variant="ghost">{c.consultation}</ButtonLink>
             </div>
             <a href={whatsappHref()} target="_blank" rel="noopener noreferrer" className="mt-6 inline-block text-sm text-ink-3 underline-offset-4 hover:text-ink hover:underline">{c.whatsapp}</a>
           </Reveal>

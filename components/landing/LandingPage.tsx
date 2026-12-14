@@ -34,7 +34,7 @@ const BOOKING = /^booking(?::([a-z0-9-]{2,60}))?$/;
  * A Witcher Hub landing page rendered with the website's own components. The
  * Hub supplies copy and block order; packages, prices and booking come live
  * from the catalogue of the page's service, portfolio from the website's real
- * projects. Unknown or Hub-only blocks (newsletter, footer) are skipped.
+ * projects. Unknown or Hub-only blocks (newsletter, footer) are skipped; a form's newsletter opt-in is kept.
  */
 export async function LandingPage({ page, locale, attribution }: { page: HubLandingPage; locale: Locale; attribution: Attribution | null }) {
   const ui = UI[locale];
@@ -237,7 +237,7 @@ export async function LandingPage({ page, locale, attribution }: { page: HubLand
       }
       case "form": {
         const fields = arr<{ key?: string; label?: string; required?: boolean; options?: string[] }>(p.fields).filter((f) => typeof f.key === "string").map((f) => ({ key: f.key!, label: f.label || f.key!, required: Boolean(f.required), options: arr<string>(f.options) }));
-        return <LandingForm key={block.id} slug={page.slug} formKey={`form-${index}`} locale={locale === "ar" ? "ar" : "de"} headline={str(p.headline)} subline={str(p.subline)} fields={fields} submitLabel={str(p.submitLabel) || ui.request} successMessage={str(p.successMessage)} consentText={str(p.consentText)} preview={page.preview && !page.published} />;
+        return <LandingForm key={block.id} slug={page.slug} formKey={`form-${index}`} locale={locale === "ar" ? "ar" : "de"} headline={str(p.headline)} subline={str(p.subline)} fields={fields} submitLabel={str(p.submitLabel) || ui.request} successMessage={str(p.successMessage)} consentText={str(p.consentText)} newsletterConsentText={str(p.newsletterConsentText)} preview={page.preview && !page.published} />;
       }
       default:
         return null;
