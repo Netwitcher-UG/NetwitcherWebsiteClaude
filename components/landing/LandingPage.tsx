@@ -245,11 +245,25 @@ export async function LandingPage({ page, locale, attribution }: { page: HubLand
   };
 
   const sections = await Promise.all(page.blocks.map(render));
+  // Mobile: the page's main action stays in reach (the first hero button). It
+  // leaves the bottom-right corner to the floating WhatsApp button.
+  const heroCta = cta(page.blocks.find((b) => b.type === "hero")?.props?.cta);
+  const sticky = heroCta ? resolve(heroCta) : null;
   return (
     <>
       {page.preview && <div className="fixed inset-x-0 top-0 z-[60] bg-pink py-1.5 text-center text-xs font-bold text-white">{page.published ? ui.unpublished : ui.draft} · v{page.version}</div>}
       {!page.preview && <LandingVisit slug={page.slug} />}
       {sections}
+      {sticky && (
+        <>
+          <div aria-hidden className="h-24 md:hidden" />
+          <div data-testid="sticky-cta" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink/95 py-3 pl-4 pr-24 backdrop-blur md:hidden">
+            <a href={sticky.href} {...(sticky.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="flex h-12 w-full items-center justify-center rounded-full bg-[linear-gradient(100deg,#F266B6,#845DCE_55%,#06BEF8)] px-5 text-sm font-bold text-white shadow-lg">
+              {sticky.label}
+            </a>
+          </div>
+        </>
+      )}
     </>
   );
 }
