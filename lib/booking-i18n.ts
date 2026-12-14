@@ -7,6 +7,14 @@ export function pick(text: HubText | undefined, locale: Locale): string {
   return text[locale] || text.de || text.en || text.ar || "";
 }
 
+/** Display price: whole amounts without cents ("119 €"), others with ("119,50 €"). */
+export function formatPrice(amount: string, currency: string, locale: Locale): string {
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return amount;
+  const whole = Math.abs(n - Math.round(n)) < 0.005;
+  return new Intl.NumberFormat("de-DE", { style: "currency", currency, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).format(n);
+}
+
 export function formatMoney(amount: string, currency: string, locale: Locale): string {
   const n = Number(amount); // display only — every amount is computed by the Hub
   return new Intl.NumberFormat(locale === "ar" ? "ar-u-nu-latn" : "de-DE", { style: "currency", currency }).format(n);
@@ -20,6 +28,7 @@ export const BOOKING_TEXT = {
     back: "Zurück",
     next: "Weiter",
     choosePackage: "Wähle dein Paket",
+    packageUnavailable: "Das Paket aus deinem Link gibt es so nicht mehr. Hier sind die aktuellen Pakete mit Preisen.",
     noPackages: "Für diese Leistung gibt es noch keine buchbaren Pakete.",
     included: "Enthalten",
     revisions: (n: number) => `${n} Korrekturschleife${n === 1 ? "" : "n"}`,
@@ -102,6 +111,7 @@ export const BOOKING_TEXT = {
     back: "رجوع",
     next: "التالي",
     choosePackage: "اختر باقتك",
+    packageUnavailable: "الباقة الموجودة في الرابط لم تعد متوفرة بهذا الشكل. هذه هي الباقات الحالية مع أسعارها.",
     noPackages: "لا توجد باقات قابلة للحجز لهذه الخدمة بعد.",
     included: "تشمل",
     revisions: (n: number) => `${n} جولات تعديل`,

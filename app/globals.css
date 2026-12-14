@@ -267,3 +267,22 @@
     0 0 0 1px rgba(255, 255, 255, 0.2),
     0 14px 50px -10px rgba(139, 92, 246, 0.85);
 }
+
+/* Campaign landing pages (design and switches from the Witcher Hub). Floating
+   buttons step aside while the booking is open or on screen, so they never
+   cover prices, times or the payment button. */
+html[data-booking] [data-wa-fab],
+html[data-booking] [data-sticky-cta],
+html[data-lp-wa="off"] [data-wa-fab],
+html[data-lp-header="off"] [data-site-header],
+html[data-lp-footer="off"] [data-site-footer] {
+  display: none !important;
+}
+html[data-lp][dir="rtl"] [data-wa-fab] {
+  right: auto;
+  left: 1rem;
+  bottom: 1rem;
+}
+html[data-lp] body {
+  background: var(--lp-bg-from, #fcfbff);
+}

@@ -1,11 +1,12 @@
 import { ButtonLink } from "@/components/Button";
-import { BookingFlow } from "@/components/booking/BookingFlow";
+import { BookingStudio } from "@/components/booking/BookingStudio";
 import { BookingChooser } from "@/components/booking/BookingChooser";
 import type { HubService } from "@/lib/hub";
 import { getHubService, getHubServices } from "@/lib/hub";
 import { bookingText, pick } from "@/lib/booking-i18n";
 import { withLocale, type Locale } from "@/lib/i18n/locale";
-import { site, whatsappHref } from "@/lib/site";
+import { whatsappHref } from "@/lib/site";
+import { consultationHref } from "@/lib/booking-links";
 
 const SLUG = /^[a-z0-9-]{2,80}$/;
 
@@ -39,18 +40,20 @@ export async function BookingPage({ locale, searchParams }: { locale: Locale; se
         {choices.length > 1 ? (
           <BookingChooser locale={locale} services={choices} />
         ) : bookable ? (
-          <BookingFlow
-            locale={locale}
-            service={service!}
-            initialPackage={pkg}
-            links={{ terms: withLocale("/agb", locale), privacy: withLocale("/datenschutz", locale), consultation: site.calendlyUrl, contact: withLocale("/kontakt", locale) }}
-          />
+          <div className="max-w-[560px]">
+            <BookingStudio locale={locale} service={service!} initialPackage={pkg} links={{ terms: withLocale("/agb", locale), privacy: withLocale("/datenschutz", locale) }} />
+          </div>
+        ) : null}
+        {choices.length > 1 ? null : bookable ? (
+          <p className="mt-8 text-sm text-ink-3">
+            <a href={whatsappHref()} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink underline underline-offset-4" data-testid="booking-whatsapp-link">{t.whatsapp}</a>
+          </p>
         ) : (
           <div className="max-w-2xl rounded border border-line bg-white p-8">
             <h2 className="font-heading text-xl font-extrabold">{service ? t.notBookableTitle : t.unavailableTitle}</h2>
             <p className="mt-3 text-sm leading-relaxed text-ink-3">{service ? t.notBookableBody : t.unavailableBody}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href={site.calendlyUrl} external>{t.consultation}</ButtonLink>
+              <ButtonLink href={consultationHref(locale)}>{t.consultation}</ButtonLink>
               <ButtonLink href={`${withLocale("/kontakt", locale)}${service ? `?service=${encodeURIComponent(pick(service.name, "de"))}` : ""}`} variant="ghost">{t.contact}</ButtonLink>
               <ButtonLink href={whatsappHref()} variant="whatsapp" external>{t.whatsapp}</ButtonLink>
             </div>

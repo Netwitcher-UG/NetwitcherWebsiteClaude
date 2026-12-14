@@ -54,6 +54,7 @@ export function Header({ locale = "de" }: { locale?: Locale }) {
 
   return (
     <header
+      data-site-header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
         scrolled
           ? dark

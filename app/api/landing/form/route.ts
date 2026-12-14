@@ -30,6 +30,6 @@ export async function POST(request: NextRequest) {
   return hubBookingCall("landing-forms", {
     method: "POST",
     ip,
-    body: { slug, formKey: typeof b.formKey === "string" ? b.formKey.slice(0, 40) : "form", data, consentGiven: true, consentText: (b.consentText as string).slice(0, 600), language: b.language === "ar" ? "ar" : "de", attribution: sanitizeAttribution(b.attribution) },
+    body: { slug, formKey: typeof b.formKey === "string" ? b.formKey.slice(0, 40) : "form", data, consentGiven: true, consentText: (b.consentText as string).slice(0, 600), newsletterOptIn: b.newsletterOptIn === true, language: b.language === "ar" ? "ar" : "de", attribution: sanitizeAttribution(b.attribution) },
   });
 }

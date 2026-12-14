@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { InquiryFlow } from "@/components/contact/InquiryFlow";
 import { site, whatsappHref } from "@/lib/site";
+import { consultationHref } from "@/lib/booking-links";
 
 export const metadata: Metadata = {
   title: "تواصل معنا واطلب استشارتك",
@@ -88,9 +89,7 @@ export default function KontaktPageAr() {
                   ونخبرك بصراحة بما يستحق التنفيذ وما لا يستحق. مجاناً.
                 </p>
                 <a
-                  href={site.calendlyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={consultationHref("ar")}
                   className="mt-6 inline-flex items-center justify-center gap-2.5 rounded border border-ink/20 px-7 py-3.5 font-heading text-sm font-bold tracking-wide text-ink transition-colors hover:border-ink/60 hover:bg-ink/5"
                 >
                   احجز مكالمة تعارف

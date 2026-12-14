@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { InquiryFlow } from "@/components/contact/InquiryFlow";
 import { site, whatsappHref, defaultWhatsappText } from "@/lib/site";
+import { consultationHref } from "@/lib/booking-links";
 
 export const metadata: Metadata = {
   title: "Kontakt und Anfrage",
@@ -85,9 +86,7 @@ export default function KontaktPage() {
                   ein und sagen dir, was sich lohnt und was nicht. Kostenlos.
                 </p>
                 <a
-                  href={site.calendlyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={consultationHref("de")}
                   className="mt-6 inline-flex items-center justify-center gap-2.5 rounded border border-ink/20 px-7 py-3.5 font-heading text-sm font-bold tracking-wide text-ink transition-colors hover:border-ink/60 hover:bg-ink/5"
                 >
                   Erstgespräch buchen

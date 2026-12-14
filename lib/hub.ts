@@ -183,7 +183,7 @@ export function visitorIp(request: Request): string {
 }
 
 /** Forwards one booking call to the Hub. Never cached; the Hub's answer is passed through as-is. */
-export async function hubBookingCall(path: "availability" | "reservations" | "checkout" | "landing-visits" | "landing-forms" | "inquiries", init: { method: "GET" | "POST"; query?: URLSearchParams; body?: unknown; ip: string; userAgent?: string | null }): Promise<Response> {
+export async function hubBookingCall(path: "availability" | "reservations" | "checkout" | "landing-visits" | "landing-events" | "landing-forms" | "inquiries", init: { method: "GET" | "POST"; query?: URLSearchParams; body?: unknown; ip: string; userAgent?: string | null }): Promise<Response> {
   const cfg = hubConfig();
   if (!cfg) return Response.json({ ok: false, error: "unavailable" }, { status: 503 });
   try {

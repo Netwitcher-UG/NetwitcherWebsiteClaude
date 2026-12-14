@@ -17,7 +17,9 @@ export const site = {
   registerCourt: "Amtsgericht Charlottenburg",
   representative: "Mhd Anas Sadek",
   vatId: "DE364219286",
-  calendlyUrl: "https://calendar.app.google/wuaBBFtxvHvxJSga6",
+  // Retired: the old Google appointment page. Free consultations are booked on
+  // the site itself (consultationHref); keep this only as a record for the cutover.
+  legacyGoogleBookingUrl: "https://calendar.app.google/wuaBBFtxvHvxJSga6",
   facebook: "https://www.facebook.com/netwitcher.de",
   instagram: "https://www.instagram.com/netwitcher",
   linkedin: "https://www.linkedin.com/company/netwitcher",

@@ -1,0 +1,113 @@
+"use client";
+/* eslint-disable @next/next/no-img-element -- media addresses are managed in the Hub */
+
+import { useEffect, useRef, useState } from "react";
+import { track } from "@/lib/track";
+
+import { embedOf, type Media } from "@/lib/landing-media";
+
+export type { Media };
+
+export function PlayBadge({ size = "lg" }: { size?: "lg" | "sm" }) {
+  return (
+    <span aria-hidden="true" className={`flex items-center justify-center rounded-full bg-white/95 text-[#13102E] shadow-[0_6px_20px_rgba(0,0,0,0.25)] ${size === "lg" ? "size-[56px]" : "size-[27px]"}`}>
+      <svg viewBox="0 0 24 24" className={size === "lg" ? "ms-1 size-6" : "ms-0.5 size-3.5"}><path d="M7 4.5v15l12.5-7.5z" fill="currentColor" /></svg>
+    </span>
+  );
+}
+
+/** Full-screen player for one or several videos (arrow keys / swipe buttons switch). */
+export function MediaViewer({ items, index, onClose, onIndex, closeLabel }: { items: Media[]; index: number; onClose: () => void; onIndex: (i: number) => void; closeLabel: string }) {
+  const item = items[index];
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight") onIndex(Math.min(items.length - 1, index + 1));
+      if (e.key === "ArrowLeft") onIndex(Math.max(0, index - 1));
+    };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    ref.current?.focus();
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [index, items.length, onClose, onIndex]);
+  if (!item) return null;
+  const embed = embedOf(item.src);
+  const vertical = item.orientation !== "horizontal";
+  return (
+    <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={item.title || closeLabel} className="fixed inset-0 z-[90] flex items-center justify-center bg-black/90 p-3 outline-none" onClick={onClose} data-testid="media-viewer">
+      <button type="button" onClick={onClose} aria-label={closeLabel} className="absolute end-4 top-4 z-10 flex size-11 items-center justify-center rounded-full bg-white/15 text-2xl text-white backdrop-blur">×</button>
+      <div className={vertical ? "aspect-[9/16] h-[min(86vh,calc(92vw*16/9))]" : "aspect-video w-[min(94vw,calc(86vh*16/9))]"} onClick={(e) => e.stopPropagation()}>
+        {embed ? (
+          <iframe src={embed} title={item.title || "Video"} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen className="size-full rounded-[18px] bg-black" />
+        ) : (
+          <video key={item.src} src={item.src} poster={item.poster || undefined} controls autoPlay playsInline className="size-full rounded-[18px] bg-black object-contain" />
+        )}
+      </div>
+      {items.length > 1 && (
+        <div className="absolute inset-x-0 bottom-5 flex justify-center gap-2" onClick={(e) => e.stopPropagation()}>
+          {items.map((m, i) => <button key={`${m.src}-${i}`} type="button" aria-label={`${i + 1}`} onClick={() => onIndex(i)} className={`h-2 rounded-full transition-all ${i === index ? "w-6 bg-white" : "w-2 bg-white/40"}`} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Hero video card: poster (or muted loop) with play button and label; opens the player on click. */
+export function HeroVideo({ video, closeLabel, playLabel }: { video: { src: string; poster: string; label: string; autoplay: boolean }; closeLabel: string; playLabel: string }) {
+  const [open, setOpen] = useState(false);
+  const file = !embedOf(video.src);
+  return (
+    <>
+      <button type="button" onClick={() => { setOpen(true); track("video_played", { where: "hero" }); }} aria-label={video.label || playLabel} data-testid="hero-video" className="group relative block aspect-[1.92/1] w-full overflow-hidden rounded-[var(--lp-radius-media,20px)] bg-[#1d1838] shadow-[0_18px_40px_-22px_rgba(19,16,46,0.6)]">
+        {file && video.autoplay ? (
+          <video src={video.src} poster={video.poster || undefined} autoPlay muted loop playsInline preload="metadata" className="absolute inset-0 size-full object-cover" />
+        ) : video.poster ? (
+          <img src={video.poster} alt="" fetchPriority="high" className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-[1.02]" />
+        ) : file ? (
+          <video src={`${video.src}#t=0.5`} preload="metadata" muted playsInline className="absolute inset-0 size-full object-cover" />
+        ) : null}
+        <span className="absolute inset-0 bg-gradient-to-t from-black/25 to-transparent" />
+        <span className="absolute inset-0 flex items-center justify-center transition group-hover:scale-105"><PlayBadge /></span>
+        {video.label && <span className="absolute bottom-3 start-3 rounded-[10px] border border-white/25 bg-black/60 px-3 py-1.5 text-[0.9rem] font-bold text-white backdrop-blur">{video.label}</span>}
+      </button>
+      {open && <MediaViewer items={[{ src: video.src, poster: video.poster, title: video.label, orientation: "horizontal" }]} index={0} onIndex={() => undefined} onClose={() => setOpen(false)} closeLabel={closeLabel} />}
+    </>
+  );
+}
+
+/** "من شغلنا": three vertical thumbnails on mobile, more by swiping; opens the player. */
+export function ReelsStrip({ items, headline, closeLabel }: { items: Media[]; headline: string; closeLabel: string }) {
+  const [open, setOpen] = useState<number | null>(null);
+  if (!items.length) return null;
+  return (
+    <section className="pt-7" data-testid="reels">
+      {headline && (
+        <h2 className="flex items-center gap-4 font-heading text-[1.5rem] font-black">
+          <span aria-hidden="true" className="h-px flex-1 bg-[#DCD5EE]" />
+          {headline}
+          <span aria-hidden="true" className="h-px flex-1 bg-[#DCD5EE]" />
+        </h2>
+      )}
+      <div className="-mx-4 mt-4 flex snap-x gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-3 lg:overflow-visible lg:px-0">
+        {items.map((m, i) => (
+          <button
+            key={`${m.src}-${i}`}
+            type="button"
+            onClick={() => { setOpen(i); track("portfolio_viewed", { item: String(i + 1) }); }}
+            aria-label={m.title || headline}
+            className={`group relative shrink-0 snap-start overflow-hidden rounded-[14px] bg-[#1d1838] ${m.orientation === "horizontal" ? "aspect-video w-[min(72vw,320px)] lg:w-auto" : "aspect-[4/5] w-[calc((100%-16px)/3)] min-w-[100px] lg:w-auto"}`}
+          >
+            {m.poster ? <img src={m.poster} alt="" loading="lazy" className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105" /> : embedOf(m.src) ? null : <video src={`${m.src}#t=0.5`} preload="metadata" muted playsInline className="absolute inset-0 size-full object-cover" />}
+            <span className="absolute inset-x-0 bottom-2.5 flex justify-center"><PlayBadge size="sm" /></span>
+          </button>
+        ))}
+      </div>
+      {open !== null && <MediaViewer items={items} index={open} onIndex={setOpen} onClose={() => setOpen(null)} closeLabel={closeLabel} />}
+    </section>
+  );
+}
