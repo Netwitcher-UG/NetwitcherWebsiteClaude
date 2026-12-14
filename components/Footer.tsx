@@ -12,7 +12,7 @@ export function Footer({ locale = "de" }: { locale?: Locale }) {
   const L = (href: string) => withLocale(href, locale);
 
   return (
-    <footer className="relative bg-deep text-white">
+    <footer data-site-footer className="relative bg-deep text-white">
       <div aria-hidden="true" className="brand-sweep h-1.5 w-full" />
       <div className="mx-auto max-w-[1500px] px-4 py-16 sm:px-6">
         <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-4">

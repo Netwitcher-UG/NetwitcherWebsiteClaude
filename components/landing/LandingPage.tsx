@@ -8,6 +8,7 @@ import { PackageSection } from "@/components/booking/PackageSection";
 import { ProjectCard } from "@/components/portfolio/ProjectCard";
 import { LandingForm } from "@/components/landing/LandingForm";
 import { LandingVisit } from "@/components/landing/LandingVisit";
+import { FunnelReporter } from "@/components/landing/FunnelReporter";
 import { getHubService, type HubBlock, type HubLandingPage } from "@/lib/hub";
 import { bookingHref } from "@/lib/booking-links";
 import { formatMoney } from "@/lib/booking-i18n";
@@ -16,6 +17,7 @@ import { withLocale, type Locale } from "@/lib/i18n/locale";
 import { getProject } from "@/lib/portfolio";
 import { getProjectAr } from "@/lib/portfolio.ar";
 import { whatsappHref } from "@/lib/site";
+import { CampaignLanding } from "@/components/landing/campaign/CampaignLanding";
 
 const UI = {
   de: { draft: "Vorschau – nicht öffentlich", unpublished: "Vorschau der zuletzt gespeicherten Version", request: "Jetzt anfragen", whatsapp: "Über WhatsApp beraten lassen", from: "ab", gross: "inkl. MwSt.", sample: "Aus unserer Arbeit", outputs: (n: number) => `${n} Ergebnisse`, hours: (h: string) => `${h} Std.` },
@@ -268,7 +270,18 @@ export async function LandingPage({ page, locale, attribution }: { page: HubLand
     }
   };
 
-  const sections = await Promise.all(page.blocks.map(render));
+  // The approved campaign design (Hub: hero layout "campaign").
+  const heroBlock = page.blocks.find((b) => b.type === "hero");
+  if (heroBlock?.props?.layout === "campaign") {
+    return (
+      <>
+        {page.preview && <div className="fixed inset-x-0 top-0 z-[60] bg-pink py-1.5 text-center text-xs font-bold text-white">{page.published ? ui.unpublished : ui.draft} · v{page.version}</div>}
+        {!page.preview && <><LandingVisit slug={page.slug} /><FunnelReporter slug={page.slug} /></>}
+        <CampaignLanding page={page} locale={locale} hub={hub} carry={new URLSearchParams(carry).toString()} fallbackHref={fallbackHref} renderOther={render} />
+      </>
+    );
+  }
+  const sections = await Promise.all(page.blocks.filter((b) => !["design", "reels"].includes(b.type)).map(render));
   // Mobile: the page's main action stays in reach (the first hero button). It
   // leaves the bottom-right corner to the floating WhatsApp button.
   const heroCta = cta(page.blocks.find((b) => b.type === "hero")?.props?.cta);
@@ -276,7 +289,7 @@ export async function LandingPage({ page, locale, attribution }: { page: HubLand
   return (
     <>
       {page.preview && <div className="fixed inset-x-0 top-0 z-[60] bg-pink py-1.5 text-center text-xs font-bold text-white">{page.published ? ui.unpublished : ui.draft} · v{page.version}</div>}
-      {!page.preview && <LandingVisit slug={page.slug} />}
+      {!page.preview && <><LandingVisit slug={page.slug} /><FunnelReporter slug={page.slug} /></>}
       {sections}
       {sticky && (
         <>

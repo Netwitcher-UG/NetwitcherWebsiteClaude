@@ -1,5 +1,5 @@
 import { ButtonLink } from "@/components/Button";
-import { BookingFlow } from "@/components/booking/BookingFlow";
+import { BookingStudio } from "@/components/booking/BookingStudio";
 import { BookingChooser } from "@/components/booking/BookingChooser";
 import type { HubService } from "@/lib/hub";
 import { getHubService, getHubServices } from "@/lib/hub";
@@ -40,12 +40,9 @@ export async function BookingPage({ locale, searchParams }: { locale: Locale; se
         {choices.length > 1 ? (
           <BookingChooser locale={locale} services={choices} />
         ) : bookable ? (
-          <BookingFlow
-            locale={locale}
-            service={service!}
-            initialPackage={pkg}
-            links={{ terms: withLocale("/agb", locale), privacy: withLocale("/datenschutz", locale), consultation: consultationHref(locale), contact: withLocale("/kontakt", locale) }}
-          />
+          <div className="max-w-[560px]">
+            <BookingStudio locale={locale} service={service!} initialPackage={pkg} links={{ terms: withLocale("/agb", locale), privacy: withLocale("/datenschutz", locale) }} />
+          </div>
         ) : null}
         {choices.length > 1 ? null : bookable ? (
           <p className="mt-8 text-sm text-ink-3">

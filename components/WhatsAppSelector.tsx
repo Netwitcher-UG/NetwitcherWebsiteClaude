@@ -88,7 +88,7 @@ export function WhatsAppSelector({ config, locale, labels }: { config: WaConfig;
   const { ordered: options, matched } = orderForPath(config.options, pathname);
 
   return (
-    <div className="fixed bottom-6 right-6 z-50" dir={rtl ? "rtl" : "ltr"}>
+    <div data-wa-fab className="fixed bottom-6 right-6 z-50" dir={rtl ? "rtl" : "ltr"}>
       {open ? (
         <div
           ref={panelRef}

@@ -7,6 +7,14 @@ export function pick(text: HubText | undefined, locale: Locale): string {
   return text[locale] || text.de || text.en || text.ar || "";
 }
 
+/** Display price: whole amounts without cents ("119 €"), others with ("119,50 €"). */
+export function formatPrice(amount: string, currency: string, locale: Locale): string {
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return amount;
+  const whole = Math.abs(n - Math.round(n)) < 0.005;
+  return new Intl.NumberFormat("de-DE", { style: "currency", currency, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).format(n);
+}
+
 export function formatMoney(amount: string, currency: string, locale: Locale): string {
   const n = Number(amount); // display only — every amount is computed by the Hub
   return new Intl.NumberFormat(locale === "ar" ? "ar-u-nu-latn" : "de-DE", { style: "currency", currency }).format(n);

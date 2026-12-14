@@ -13,7 +13,15 @@ export type TrackEvent =
   | "booking_started"
   | "time_selected"
   | "checkout_started"
-  | "consultation_submitted";
+  | "consultation_submitted"
+  | "video_played"
+  | "portfolio_viewed"
+  | "booking_cta_clicked"
+  | "availability_viewed"
+  | "date_selected"
+  | "no_availability"
+  | "booking_failed"
+  | "payment_failed";
 
 export function track(event: TrackEvent, detail: Record<string, string> = {}): void {
   if (typeof window === "undefined") return;
