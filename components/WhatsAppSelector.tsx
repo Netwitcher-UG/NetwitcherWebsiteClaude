@@ -83,6 +83,8 @@ export function WhatsAppSelector({ config, locale, labels }: { config: WaConfig;
   }, [open]);
 
   if (!config.enabled || config.options.length === 0) return null;
+  // Inside the booking flow the floating button would cover "Weiter"; the page shows a WhatsApp text link instead.
+  if (/^\/(ar\/)?buchen(\/|$)/.test(pathname)) return null;
   const { ordered: options, matched } = orderForPath(config.options, pathname);
 
   return (

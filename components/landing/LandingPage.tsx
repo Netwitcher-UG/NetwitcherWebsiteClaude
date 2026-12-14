@@ -10,6 +10,7 @@ import { LandingForm } from "@/components/landing/LandingForm";
 import { LandingVisit } from "@/components/landing/LandingVisit";
 import { getHubService, type HubBlock, type HubLandingPage } from "@/lib/hub";
 import { bookingHref } from "@/lib/booking-links";
+import { formatMoney } from "@/lib/booking-i18n";
 import { attributionQuery, type Attribution } from "@/lib/attribution";
 import { withLocale, type Locale } from "@/lib/i18n/locale";
 import { getProject } from "@/lib/portfolio";
@@ -17,8 +18,8 @@ import { getProjectAr } from "@/lib/portfolio.ar";
 import { whatsappHref } from "@/lib/site";
 
 const UI = {
-  de: { draft: "Vorschau – nicht öffentlich", unpublished: "Vorschau der zuletzt gespeicherten Version", request: "Jetzt anfragen", whatsapp: "Über WhatsApp beraten lassen" },
-  ar: { draft: "معاينة – غير منشورة", unpublished: "معاينة آخر إصدار محفوظ", request: "أرسل طلبك الآن", whatsapp: "استشرنا عبر واتساب" },
+  de: { draft: "Vorschau – nicht öffentlich", unpublished: "Vorschau der zuletzt gespeicherten Version", request: "Jetzt anfragen", whatsapp: "Über WhatsApp beraten lassen", from: "ab", gross: "inkl. MwSt.", sample: "Aus unserer Arbeit", outputs: (n: number) => `${n} Ergebnisse`, hours: (h: string) => `${h} Std.` },
+  ar: { draft: "معاينة – غير منشورة", unpublished: "معاينة آخر إصدار محفوظ", request: "أرسل طلبك الآن", whatsapp: "استشرنا عبر واتساب", from: "ابتداءً من", gross: "شامل الضريبة", sample: "من شغلنا", outputs: (n: number) => `${n} مخرجات`, hours: (h: string) => `${h} ساعة` },
 } as const;
 
 type Cta = { label: string; href: string; variant?: string };
@@ -53,6 +54,17 @@ export async function LandingPage({ page, locale, attribution }: { page: HubLand
     if (c.href.startsWith("#") || c.href.startsWith("/")) return { href: c.href, label: c.label, external: false };
     return /^https:\/\//.test(c.href) ? { href: c.href, label: c.label, external: true } : { href: fallbackHref, label: c.label, external: false };
   };
+  // Hero offer: the page's packages exactly as published (never a typed price) and one real work sample.
+  const pkgBlock = page.blocks.find((b) => b.type === "packages");
+  const pkgKeys = arr<string>(pkgBlock?.props?.packageKeys);
+  const offered = (hub?.packages ?? []).filter((x) => !pkgKeys.length || pkgKeys.includes(x.key)).filter((x) => Number(x.pricing.gross) > 0);
+  const cheapest = offered.reduce<(typeof offered)[number] | null>((m, x) => (!m || Number(x.pricing.gross) < Number(m.pricing.gross) ? x : m), null);
+  const lead = offered.find((x) => x.highlighted) ?? cheapest;
+  const portfolioSlug = arr<string>(page.blocks.find((b) => b.type === "portfolio")?.props?.projectSlugs)[0];
+  const sampleProject = portfolioSlug ? (locale === "ar" ? getProjectAr(portfolioSlug) : getProject(portfolioSlug)) : undefined;
+  const sample = sampleProject?.cover?.src ? { src: sampleProject.cover.src, alt: sampleProject.cover.alt, title: sampleProject.title } : null;
+  const pick = (t: Record<string, string> | undefined) => (t ? t[locale] || t.de || "" : "");
+
   const Button = ({ c, ghost }: { c: Cta; ghost?: boolean }) => {
     const r = resolve(c);
     return <ButtonLink href={r.href} external={r.external} variant={ghost || c.variant === "secondary" ? "ghost" : "studio"}>{r.label}</ButtonLink>;
@@ -66,14 +78,26 @@ export async function LandingPage({ page, locale, attribution }: { page: HubLand
         const secondary = cta(p.secondaryCta);
         const image = p.image as { src?: string; alt?: string } | null;
         return (
-          <section key={block.id} className="relative overflow-hidden pt-36 pb-20 md:pt-44 md:pb-28">
+          <section key={block.id} className="relative overflow-hidden pt-24 pb-12 md:pt-44 md:pb-28">
             <div aria-hidden="true" className="absolute inset-0" style={{ background: `radial-gradient(700px 400px at 80% 0%, ${ARROW_COLORS.sun}2a, transparent 65%), radial-gradient(500px 300px at 10% 90%, ${ARROW_COLORS.violet}14, transparent 65%)` }} />
             <div className={`relative mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 ${image?.src ? "lg:grid-cols-[1.1fr_0.9fr]" : ""}`}>
               <Reveal>
                 {str(p.eyebrow) && <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-ink-2">{str(p.eyebrow)}</p>}
-                <h1 className="max-w-4xl text-4xl font-extrabold leading-[1.05] tracking-tight md:text-6xl">{str(p.headline)}</h1>
-                {str(p.subline) && <p className="mt-7 max-w-2xl text-base leading-relaxed text-ink-3 md:text-lg">{str(p.subline)}</p>}
-                <div className="mt-10 flex flex-wrap gap-4">{primary && <Button c={primary} />}{secondary && <Button c={secondary} ghost />}</div>
+                <h1 className="max-w-4xl text-[2rem] font-extrabold leading-[1.05] tracking-tight md:text-6xl">{str(p.headline)}</h1>
+                {str(p.subline) && <p className="mt-4 max-w-2xl text-sm leading-relaxed text-ink-3 md:mt-7 md:text-lg">{str(p.subline)}</p>}
+                {(lead || sample) && (
+                  <div data-testid="hero-offer" className="mt-5 flex max-w-xl items-center gap-3 rounded-2xl border border-line bg-white/80 p-3 shadow-sm backdrop-blur md:mt-8">
+                    {sample && <img src={sample.src} alt={sample.alt} title={`${ui.sample}: ${sample.title}`} className="size-16 shrink-0 rounded-xl object-cover md:size-20" />}
+                    {lead && (
+                      <div className="min-w-0">
+                        <p className="truncate font-heading text-sm font-bold">{pick(lead.name)}</p>
+                        <p className="text-xs text-ink-3">{[lead.durationMinutes ? ui.hours(String(Math.round((lead.durationMinutes / 60) * 10) / 10)) : null, lead.deliverableCount ? ui.outputs(lead.deliverableCount) : null].filter(Boolean).join(" · ")}</p>
+                        {cheapest && <p className="mt-0.5 text-sm"><span className="text-ink-3">{ui.from} </span><span className="font-heading font-extrabold tabular-nums">{formatMoney(cheapest.pricing.gross, cheapest.pricing.currency, locale)}</span> <span className="text-xs text-ink-3">{ui.gross}</span></p>}
+                      </div>
+                    )}
+                  </div>
+                )}
+                <div className="mt-6 flex flex-wrap gap-3 md:mt-10 md:gap-4">{primary && <Button c={primary} />}{secondary && <Button c={secondary} ghost />}</div>
               </Reveal>
               {image?.src && <img src={image.src} alt={image.alt ?? ""} className="w-full rounded-[24px] border border-line object-cover" />}
             </div>

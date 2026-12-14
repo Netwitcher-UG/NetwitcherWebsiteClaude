@@ -46,6 +46,11 @@ export async function BookingPage({ locale, searchParams }: { locale: Locale; se
             initialPackage={pkg}
             links={{ terms: withLocale("/agb", locale), privacy: withLocale("/datenschutz", locale), consultation: consultationHref(locale), contact: withLocale("/kontakt", locale) }}
           />
+        ) : null}
+        {choices.length > 1 ? null : bookable ? (
+          <p className="mt-8 text-sm text-ink-3">
+            <a href={whatsappHref()} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink underline underline-offset-4" data-testid="booking-whatsapp-link">{t.whatsapp}</a>
+          </p>
         ) : (
           <div className="max-w-2xl rounded border border-line bg-white p-8">
             <h2 className="font-heading text-xl font-extrabold">{service ? t.notBookableTitle : t.unavailableTitle}</h2>
