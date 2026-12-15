@@ -20,6 +20,8 @@ export function PlayBadge({ size = "lg" }: { size?: "lg" | "sm" }) {
 export function MediaViewer({ items, index, onClose, onIndex, closeLabel }: { items: Media[]; index: number; onClose: () => void; onIndex: (i: number) => void; closeLabel: string }) {
   const item = items[index];
   const ref = useRef<HTMLDivElement>(null);
+  // The file itself knows its shape best: a portrait clip opens portrait, wherever it is used.
+  const [measured, setMeasured] = useState<{ src: string; vertical: boolean } | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -37,7 +39,7 @@ export function MediaViewer({ items, index, onClose, onIndex, closeLabel }: { it
   }, [index, items.length, onClose, onIndex]);
   if (!item) return null;
   const embed = embedOf(item.src);
-  const vertical = item.orientation !== "horizontal";
+  const vertical = (measured?.src === item.src ? measured.vertical : null) ?? item.orientation !== "horizontal";
   return (
     <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={item.title || closeLabel} className="fixed inset-0 z-[90] flex items-center justify-center bg-black/90 p-3 outline-none" onClick={onClose} data-testid="media-viewer">
       <button type="button" onClick={onClose} aria-label={closeLabel} className="absolute end-4 top-4 z-10 flex size-11 items-center justify-center rounded-full bg-white/15 text-2xl text-white backdrop-blur">×</button>
@@ -45,7 +47,7 @@ export function MediaViewer({ items, index, onClose, onIndex, closeLabel }: { it
         {embed ? (
           <iframe src={embed} title={item.title || "Video"} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen className="size-full rounded-[18px] bg-black" />
         ) : (
-          <video key={item.src} src={item.src} poster={item.poster || undefined} controls autoPlay playsInline className="size-full rounded-[18px] bg-black object-contain" />
+          <video key={item.src} src={item.src} poster={item.poster || undefined} controls autoPlay playsInline onLoadedMetadata={(e) => setMeasured({ src: item.src, vertical: e.currentTarget.videoHeight > e.currentTarget.videoWidth })} className="size-full rounded-[18px] bg-black object-contain" />
         )}
       </div>
       {items.length > 1 && (
@@ -63,9 +65,12 @@ export function HeroVideo({ video, closeLabel, playLabel }: { video: { src: stri
   const file = !embedOf(video.src);
   return (
     <>
-      <button type="button" onClick={() => { setOpen(true); track("video_played", { where: "hero" }); }} aria-label={video.label || playLabel} data-testid="hero-video" className="group relative block aspect-[1.92/1] w-full overflow-hidden rounded-[var(--lp-radius-media,20px)] bg-[var(--lp-ink,#1d1838)]">
+      <button type="button" onClick={() => { setOpen(true); track("video_played", { where: "hero" }); }} aria-label={video.label || playLabel} data-testid="hero-video" className="group relative block aspect-video w-full overflow-hidden bg-[var(--lp-ink,#1d1838)] sm:rounded-[var(--lp-radius-media,20px)]">
         {file && video.autoplay ? (
-          <video src={video.src} poster={video.poster || undefined} autoPlay muted loop playsInline preload="metadata" className="absolute inset-0 size-full object-cover" />
+          <>
+            {video.poster && <img src={video.poster} alt="" className="absolute inset-0 size-full object-cover object-[50%_60%]" />}
+            <video src={video.src} poster={video.poster || undefined} autoPlay muted loop playsInline preload="metadata" className="absolute inset-0 size-full object-cover object-[50%_60%] motion-reduce:hidden" />
+          </>
         ) : video.poster ? (
           <img src={video.poster} alt="" fetchPriority="high" className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-[1.02]" />
         ) : file ? (
@@ -94,7 +99,7 @@ export function ReelsStrip({ items, headline, closeLabel }: { items: Media[]; he
             type="button"
             onClick={() => { setOpen(i); track("portfolio_viewed", { item: String(i + 1) }); }}
             aria-label={m.title || headline}
-            className={`group relative shrink-0 snap-start overflow-hidden rounded-[var(--lp-radius-media,14px)] bg-[var(--lp-ink,#1d1838)] ${items.length <= 2 ? "aspect-[4/5]" : m.orientation === "horizontal" ? "aspect-video w-[min(72vw,320px)] lg:w-auto" : "aspect-[4/5] w-[calc((100%-16px)/3)] min-w-[100px] lg:w-auto"}`}
+            className={`group relative shrink-0 snap-start overflow-hidden rounded-[var(--lp-radius-media,14px)] bg-[var(--lp-ink,#1d1838)] ${items.length <= 2 ? "aspect-[4/5]" : m.orientation === "horizontal" ? "aspect-video w-[min(72vw,320px)] lg:w-auto" : "aspect-[9/16] w-[calc((100%-16px)/3)] min-w-[100px] lg:w-auto"}`}
           >
             {m.poster ? <img src={m.poster} alt="" loading="lazy" className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105" /> : embedOf(m.src) ? null : <video src={`${m.src}#t=0.5`} preload="metadata" muted playsInline className="absolute inset-0 size-full object-cover" />}
             <span className="absolute inset-x-0 bottom-2.5 flex justify-center"><PlayBadge size="sm" /></span>

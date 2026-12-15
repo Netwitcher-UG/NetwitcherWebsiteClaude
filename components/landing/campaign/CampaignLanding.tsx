@@ -180,6 +180,8 @@ export function CampaignLanding({ page, locale, hub, carry, fallbackHref, render
 }
 
 const CTA = "flex h-[52px] w-full items-center justify-center gap-2.5 rounded-[var(--lp-radius-btn,14px)] bg-[var(--lp-cta,#FFD02A)] px-6 font-heading text-[1.1rem] font-bold text-[var(--lp-cta-text,#13102E)] transition hover:brightness-95 active:scale-[0.99]";
+/** Price panels side by side on wide screens, by number of packages. */
+const COLUMNS: Record<number, string> = { 1: "lg:max-w-[420px]", 2: "lg:grid-cols-2", 3: "lg:grid-cols-[1fr_1.15fr_1fr]", 4: "sm:grid-cols-2 lg:grid-cols-4" };
 const H2 = "text-balance font-heading text-[1.75rem] font-bold leading-tight lg:text-[2.4rem]";
 const SPLIT = "grid gap-6 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] lg:gap-16";
 
@@ -235,41 +237,45 @@ async function CampaignSection({ block, index, locale, bookingHref, bookable, of
       // During the year-end look the price list is the page's dark section; otherwise a quiet one.
       const dark = Boolean(offer);
       const soft = dark ? "text-white/75" : "text-ink-3";
-      const line = dark ? "divide-white/20 border-white/20" : "divide-[var(--lp-line)] border-[var(--lp-line)]";
       return wrap(
         <>
           {title(str(p.headline))}
           {str(p.intro) && <p className={`mt-2 max-w-[60ch] leading-relaxed ${dark ? "text-white/85" : "text-ink-2"}`}>{str(p.intro)}</p>}
-          <ul className={`mt-7 divide-y border-y ${line}`}>
-            {offered.map((x) => (
-              <li key={x.key} className="grid gap-x-10 gap-y-3 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_250px_auto] lg:items-center" data-testid={`price-${x.key}`}>
-                <h3 className="flex flex-wrap items-center gap-x-3 gap-y-1 font-heading text-[1.25rem] font-bold leading-snug">
-                  {pick(x.name, locale)}
-                  {x.highlighted && <span className="rounded-[5px] bg-[var(--lp-cta)] px-2 py-0.5 text-[13px] font-bold text-[var(--lp-cta-text)]">{ui.recommended}</span>}
-                </h3>
-                {x.deliverables.length > 0 ? (
-                  <ul className={`space-y-0.5 leading-relaxed ${dark ? "text-white/85" : "text-ink-2"}`}>{x.deliverables.map((d, i) => <li key={i}>{pick(d, locale)}</li>)}</ul>
-                ) : (
-                  <p className={dark ? "text-white/85" : "text-ink-2"}>{pick(x.description, locale)}</p>
-                )}
-                <div className="mt-1 flex items-end justify-between gap-4 lg:contents">
-                  <PackagePrice pkg={x} locale={locale} size="text-[2rem]" muted={soft} />
+          <ul className={`mt-8 grid gap-4 lg:items-center lg:gap-5 ${COLUMNS[Math.min(offered.length, 4)]}`}>
+            {offered.map((x) => {
+              // The recommended package is a solid yellow panel, taller than its neighbours; the others stay outlined.
+              const top = x.highlighted;
+              const text = top ? "text-[var(--lp-cta-text)]" : dark ? "text-white/85" : "text-ink-2";
+              return (
+                <li
+                  key={x.key}
+                  data-testid={`price-${x.key}`}
+                  className={`flex flex-col rounded-[var(--lp-radius-card)] px-5 py-6 lg:px-7 ${top ? "bg-[var(--lp-cta)] text-[var(--lp-cta-text)] lg:py-12" : `border lg:py-8 ${dark ? "border-white/25" : "border-[var(--lp-line)] bg-white"}`}`}
+                >
+                  {top && <p className="mb-4 self-start rounded-[5px] bg-[var(--lp-cta-text)] px-3 py-1 font-heading text-[0.95rem] font-bold text-white" data-testid="recommended">{ui.recommended}</p>}
+                  <h3 className={`font-heading font-bold leading-snug ${top ? "text-[1.55rem] lg:text-[1.8rem]" : "text-[1.3rem]"}`}>{pick(x.name, locale)}</h3>
+                  <PackagePrice pkg={x} locale={locale} className="mt-3" size={top ? "text-[2.7rem] lg:text-[3.2rem]" : "text-[2.1rem]"} muted={top ? "text-[var(--lp-cta-text)]/80" : soft} />
+                  {x.deliverables.length > 0 ? (
+                    <ul className={`mt-4 space-y-1.5 border-t pt-4 leading-relaxed ${text} ${top ? "border-[var(--lp-cta-text)]/25 font-medium" : dark ? "border-white/20" : "border-[var(--lp-line)]"}`}>{x.deliverables.map((d, i) => <li key={i}>{pick(d, locale)}</li>)}</ul>
+                  ) : (
+                    <p className={`mt-4 ${text}`}>{pick(x.description, locale)}</p>
+                  )}
                   {bookable && (
                     <OpenBookingLink
                       href={bookingHref.replace(/([?&])package=[^&]*/, `$1package=${encodeURIComponent(x.key)}`)}
                       where="packages"
                       pkg={x.key}
                       label={`${ui.choose}: ${pick(x.name, locale)}`}
-                      className={`flex h-11 shrink-0 items-center justify-center rounded-[var(--lp-radius-btn)] px-6 font-heading font-bold transition ${x.highlighted ? "bg-[var(--lp-cta)] text-[var(--lp-cta-text)] hover:brightness-95" : dark ? "border border-white/50 hover:bg-white/10" : "border border-[var(--lp-ink)] hover:bg-[var(--lp-mute)]"}`}
+                      className={`mt-6 flex items-center justify-center rounded-[var(--lp-radius-btn)] px-6 font-heading font-bold transition ${top ? "h-[52px] bg-[var(--lp-cta-text)] text-[1.1rem] text-white hover:opacity-90" : dark ? "h-11 border border-white/50 hover:bg-white/10" : "h-11 border border-[var(--lp-ink)] hover:bg-[var(--lp-mute)]"}`}
                     >
                       {ui.choose}
                     </OpenBookingLink>
                   )}
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
-          <div className={`mt-4 max-w-[75ch] space-y-1 text-sm leading-relaxed ${soft}`}>
+          <div className={`mt-6 max-w-[75ch] space-y-1 text-sm leading-relaxed ${soft}`}>
             {paid && <p>{ui.net(formatRate(paid.pricing.taxRatePercent))}</p>}
             {offer ? <p>{ui.offerEnds(formatSaleEnd(offer.endsAt, locale, true))}</p> : paid?.sale && <p>{t.saleUntil(formatSaleEnd(paid.sale.endsAt, locale))}</p>}
           </div>

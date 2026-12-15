@@ -547,9 +547,9 @@ export function BookingStudio({
                   aria-checked={selected}
                   data-testid={`package-${p.key}`}
                   onClick={() => choosePackage(p.key)}
-                  className={`relative flex w-full items-center gap-3.5 px-4 py-[18px] text-start transition ${card} ${selected ? "border-2 border-[var(--lp-accent,#6D3FE3)] bg-[var(--lp-accent-soft,#F3EEFF)]" : "border-[1.5px] border-[var(--lp-line,#E7E2F3)] hover:border-[var(--lp-accent,#6D3FE3)]/50"}`}
+                  className={`relative flex w-full items-center gap-3.5 px-4 py-[18px] text-start transition ${card} ${selected ? "border-2 border-[var(--lp-accent,#6D3FE3)] bg-[var(--lp-accent-soft,#F3EEFF)]" : p.highlighted ? "border-2 border-[var(--lp-cta,#FFD02A)] hover:brightness-[0.98]" : "border-[1.5px] border-[var(--lp-line,#E7E2F3)] hover:border-[var(--lp-accent,#6D3FE3)]/50"} ${p.highlighted ? "!bg-[color-mix(in_srgb,var(--lp-cta,#FFD02A)_22%,white)] pb-[18px] pt-6" : ""}`}
                 >
-                  {p.highlighted && <span className="absolute -top-2.5 start-12 rounded-full bg-[var(--lp-cta,#FFD02A)] px-2.5 py-0.5 text-xs font-bold text-[var(--lp-cta-text,#13102E)]">{ui.recommended}</span>}
+                  {p.highlighted && <span className="absolute -top-3 start-4 rounded-[5px] bg-[var(--lp-cta,#FFD02A)] px-3 py-0.5 text-[0.9rem] font-bold text-[var(--lp-cta-text,#13102E)]">{ui.recommended}</span>}
                   <span aria-hidden="true" className={`flex size-[26px] shrink-0 items-center justify-center rounded-full ${selected ? "bg-[var(--lp-accent,#6D3FE3)] text-white" : "border-2 border-[var(--lp-line,#C9C2DC)] bg-white"}`}>
                     {selected && <svg viewBox="0 0 24 24" className="size-4"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                   </span>
