@@ -1,0 +1,150 @@
+"use client";
+
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { dayKey, dayLong, monthName, timeOf, weekdayShort, type T } from "@/lib/service-text";
+import type { SpLocale } from "@/lib/service-pages";
+import { Icon } from "./icons";
+
+export type Slot = { start: string; end: string };
+export type SlotAnswer = { ok: boolean; error?: string; mode?: "INSTANT" | "REQUEST"; slots?: Slot[]; alternatives?: Slot[] };
+
+const PARTS = [["morning", 0, 12], ["afternoon", 12, 17], ["evening", 17, 24]] as const;
+const WEEK = [0, 1, 2, 3, 4, 5, 6];
+const monthStart = (key: string) => `${key.slice(0, 7)}-01`;
+const shift = (month: string, n: number) => { const d = new Date(`${month}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
+const monthEnd = (month: string) => { const d = new Date(`${shift(month, 1)}T12:00:00Z`); d.setUTCDate(0); return d.toISOString().slice(0, 10); };
+
+/**
+ * Free times, one month at a time. Days and times are native radio buttons, so
+ * arrow keys, screen readers and touch work as everywhere else. A slow answer for
+ * an earlier choice is thrown away, and no time is ever picked for the visitor.
+ */
+export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, onMode, onEmpty, onLoaded, notice }: {
+  load: (from: string, to: string, signal: AbortSignal) => Promise<SlotAnswer>; loadKey: string; value: string | null; onChange: (start: string | null, dropped?: boolean) => void; locale: SpLocale; t: T; title: string;
+  onMode?: (mode: "INSTANT" | "REQUEST") => void; onEmpty?: () => void; onLoaded?: () => void; notice?: string | null;
+}) {
+  const today = dayKey(new Date().toISOString());
+  const [month, setMonth] = useState(monthStart(value ? dayKey(value) : today));
+  const [answer, setAnswer] = useState<{ month: string; slots: Slot[]; alternatives: Slot[] } | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const [day, setDay] = useState<string | null>(value ? dayKey(value) : null);
+  const [jumped, setJumped] = useState(false);
+  const [round, setRound] = useState(0);
+  const id = useId();
+  const live = useRef({ load, onChange, onMode, onEmpty, onLoaded, value });
+  live.current = { load, onChange, onMode, onEmpty, onLoaded, value };
+  const first = useRef(true);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    setState("loading");
+    const from = month < today ? today : month;
+    live.current.load(from, monthEnd(month), abort.signal).then((r) => {
+      if (abort.signal.aborted) return;
+      if (!r.ok) return setState("failed");
+      const slots = r.slots ?? [];
+      const alternatives = r.alternatives ?? [];
+      live.current.onMode?.(r.mode ?? "INSTANT");
+      // The opening view never starts on a full month: go to the first one with a free day and say so.
+      if (first.current && !slots.length && alternatives.length) {
+        first.current = false;
+        setJumped(true);
+        return setMonth(monthStart(dayKey(alternatives[0].start)));
+      }
+      first.current = false;
+      if (!slots.length) live.current.onEmpty?.();
+      setAnswer({ month, slots, alternatives });
+      setState("ready");
+      live.current.onLoaded?.();
+      const chosen = live.current.value;
+      if (chosen && dayKey(chosen).slice(0, 7) === month.slice(0, 7) && !slots.some((s) => s.start === chosen)) live.current.onChange(null, true);
+      // The first free day opens so times are visible at once; picking the time stays with the visitor.
+      setDay((d) => (d && slots.some((s) => dayKey(s.start) === d) ? d : slots[0] ? dayKey(slots[0].start) : null));
+    }, () => { if (!abort.signal.aborted) setState("failed"); });
+    return () => abort.abort();
+  }, [month, loadKey, round, today]);
+
+  const days = useMemo(() => {
+    const m = new Map<string, Slot[]>();
+    for (const s of answer?.slots ?? []) m.set(dayKey(s.start), [...(m.get(dayKey(s.start)) ?? []), s]);
+    return m;
+  }, [answer]);
+  const times = day ? (days.get(day) ?? []) : [];
+  // The whole month as on a wall calendar, Monday first. Days without a free time stay visible but cannot be chosen.
+  const grid = useMemo(() => {
+    const lead = (new Date(`${month}T12:00:00Z`).getUTCDay() + 6) % 7;
+    const count = Number(monthEnd(month).slice(8));
+    return [...Array.from({ length: lead }, () => null), ...Array.from({ length: count }, (_, i) => `${month.slice(0, 8)}${String(i + 1).padStart(2, "0")}`)];
+  }, [month]);
+  const go = (n: number) => { setJumped(false); setMonth((m) => shift(m, n)); };
+  const pick = useCallback((s: Slot) => { const k = dayKey(s.start); setMonth(monthStart(k)); setDay(k); live.current.onChange(s.start); }, []);
+  const busy = state === "loading";
+
+  return (
+    <section className="sp-slots" aria-busy={busy}>
+      <h2 className="sp-h2 sp-with-icon"><Icon name="calendar" size={28} />{title}</h2>
+      {(notice || jumped) && <p className="sp-notice" role="status">{notice ?? t("jumped")}</p>}
+      {state === "failed" ? (
+        <p className="sp-notice" role="alert">{t("timesFailed")} <button type="button" className="sp-link" onClick={() => setRound((n) => n + 1)}>{t("retry")}</button></p>
+      ) : (
+        <div className="sp-cal">
+          <div className="sp-cal-month">
+            <div className="sp-month">
+              <button type="button" className="sp-round" onClick={() => go(-1)} disabled={month <= monthStart(today)} aria-label={t("prevMonth")}><Icon name="chevron" size={22} className="sp-back" /></button>
+              <span aria-live="polite">{monthName(`${month}T12:00:00Z`, locale)}</span>
+              <button type="button" className="sp-round" onClick={() => go(1)} aria-label={t("nextMonth")}><Icon name="chevron" size={22} className="sp-fwd" /></button>
+            </div>
+            <fieldset className="sp-plain" disabled={busy}>
+              <legend className="sr">{title}</legend>
+              <div className="sp-grid">
+                {WEEK.map((i) => <span key={`h${i}`} className="sp-dow" aria-hidden="true">{weekdayShort(`2024-01-0${i + 1}T12:00:00Z`, locale)}</span>)}
+                {grid.map((k, i) => {
+                  const list = k && answer?.month === month ? days.get(k) : undefined;
+                  if (!k) return <span key={i} />;
+                  if (!list) return <span key={i} className="sp-date" data-today={k === today || undefined} aria-hidden="true"><b>{Number(k.slice(8))}</b></span>;
+                  return (
+                    <label key={i} className="sp-date" data-today={k === today || undefined}>
+                      <input type="radio" name={`${id}-day`} checked={day === k} onChange={() => { setDay(k); if (value && dayKey(value) !== k) onChange(null); }} aria-label={`${dayLong(list[0].start, locale)}, ${t("freeTimes", { n: list.length })}`} />
+                      <b aria-hidden="true">{Number(k.slice(8))}</b>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </div>
+          <div className="sp-cal-day">
+            {busy && !times.length ? (
+              <div className="sp-times" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((n) => <span key={n} className="sp-wait" />)}</div>
+            ) : days.size === 0 ? (
+              <div role="status">
+                <p className="sp-notice">{t("noTimes")}</p>
+                {(answer?.alternatives.length ?? 0) > 0 && <><p className="sp-small">{t("nearest")}</p><div className="sp-near">{answer!.alternatives.map((s) => <button type="button" key={s.start} className="sp-nearest" onClick={() => pick(s)}>{dayLong(s.start, locale)}<bdi dir="ltr">{timeOf(s.start)}</bdi></button>)}</div></>}
+              </div>
+            ) : day && times.length ? (
+              <fieldset className="sp-plain" disabled={busy}>
+                <legend className="sp-dayname">{dayLong(times[0].start, locale)} <small>{t("berlinTime")}</small></legend>
+                {PARTS.map(([key, from, to]) => {
+                  const part = times.filter((s) => { const h = Number(timeOf(s.start).slice(0, 2)); return h >= from && h < to; });
+                  return part.length ? (
+                    <div key={key} className="sp-part" role="group" aria-label={t(key)}>
+                      <p className="sp-small" aria-hidden="true">{t(key)}</p>
+                      <div className="sp-times">
+                        {part.map((s) => (
+                          <label key={s.start} className="sp-time">
+                            <input type="radio" name={`${id}-time`} checked={value === s.start} onChange={() => onChange(s.start)} />
+                            <bdi dir="ltr">{timeOf(s.start)}</bdi>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null;
+                })}
+              </fieldset>
+            ) : null}
+          </div>
+        </div>
+      )}
+      <p className="sr" role="status">{busy ? t("loadingTimes") : ""}</p>
+    </section>
+  );
+}

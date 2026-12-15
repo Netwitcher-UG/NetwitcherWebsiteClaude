@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { FinalCTA } from "@/components/FinalCTA";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ServiceCard } from "@/components/ServiceCard";
+import { ServicePageLinks } from "@/components/ServicePageLinks";
 import { services } from "@/lib/services";
 
 export const metadata: Metadata = {
@@ -38,6 +39,7 @@ export default function LeistungenPage() {
           </div>
         </div>
       </section>
+      <ServicePageLinks locale="de" />
       <FinalCTA
         title="Nicht sicher, wo du anfangen sollst?"
         text="Kein Problem, dafür ist das Erstgespräch da. Wir schauen gemeinsam auf dein Unternehmen und sagen dir ehrlich, welcher Hebel bei dir zuerst wirkt: Content, Kampagnen oder Website."
