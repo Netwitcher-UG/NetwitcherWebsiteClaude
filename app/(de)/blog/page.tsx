@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   title: "Blog, Praxiswissen zu Content, Foto & Marketing",
   description:
     "Der Netwitcher-Blog: ehrliches Praxiswissen zu Content Creation, Produktfotografie, Social Media und Performance Marketing. Aus unserem Studio in Berlin.",
+  alternates: { canonical: "/blog" },
 };
 
 const dateFmt = new Intl.DateTimeFormat("de-DE", {

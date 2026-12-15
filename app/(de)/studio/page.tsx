@@ -15,6 +15,7 @@ const studio = getService("studio")!;
 export const metadata: Metadata = {
   title: studio.seo.title,
   description: studio.seo.description,
+  alternates: { canonical: "/studio" },
 };
 
 const studioAngebote = [

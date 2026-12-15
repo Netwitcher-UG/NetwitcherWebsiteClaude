@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   title: "FekraHub, unsere Plattform für Bildungseinrichtungen",
   description:
     "FekraHub ist die von Netwitcher entwickelte Verwaltungsplattform für Schulen und Bildungseinrichtungen: Anmeldungen, Kurse, Kommunikation und Berichte an einem Ort.",
+  alternates: { canonical: "/produkte/fekrahub" },
 };
 
 const features = [

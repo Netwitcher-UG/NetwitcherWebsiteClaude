@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: "Leistungen, Content, Marketing, Web & Design aus Berlin",
   description:
     "Alle Leistungen von Netwitcher Berlin: Content Creation, Foto- & Videoproduktion, Social Media, Performance Marketing, Webdesign, SEO, Branding, Software, Support und Print.",
+  alternates: { canonical: "/leistungen" },
 };
 
 export default function LeistungenPage() {

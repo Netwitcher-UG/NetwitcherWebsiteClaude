@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   title: "Über uns. Das Team hinter Netwitcher",
   description:
     "Netwitcher ist ein Berliner Studio für Content, Design, Technik und Marketing. Lerne das Team kennen, das Content als Verkaufswerkzeug denkt, nicht als Dekoration.",
+  alternates: { canonical: "/ueber-uns" },
 };
 
 const werte = [

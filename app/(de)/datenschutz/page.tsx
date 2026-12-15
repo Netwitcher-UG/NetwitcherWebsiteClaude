@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "Datenschutzerklärung",
   description: `Datenschutzerklärung der ${site.legalName}, Berlin.`,
   robots: { index: false },
+  alternates: { canonical: "/datenschutz" },
 };
 
 // TODO: Platzhalter prüfen/ergänzen und die Erklärung an die tatsächlich
