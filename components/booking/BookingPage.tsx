@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { ButtonLink } from "@/components/Button";
 import { BookingStudio } from "@/components/booking/BookingStudio";
 import { BookingChooser } from "@/components/booking/BookingChooser";
@@ -6,7 +7,8 @@ import { getHubService, getHubServices } from "@/lib/hub";
 import { bookingText, pick } from "@/lib/booking-i18n";
 import { withLocale, type Locale } from "@/lib/i18n/locale";
 import { whatsappHref } from "@/lib/site";
-import { consultationHref } from "@/lib/booking-links";
+import { CONSULTATION_SERVICE, consultationHref } from "@/lib/booking-links";
+import { getServiceList, spPath } from "@/lib/service-pages";
 
 const SLUG = /^[a-z0-9-]{2,80}$/;
 
@@ -21,6 +23,13 @@ export async function BookingPage({ locale, searchParams }: { locale: Locale; se
   const sp = await searchParams;
   const slug = typeof sp.service === "string" && SLUG.test(sp.service) ? sp.service : null;
   const pkg = typeof sp.package === "string" && SLUG.test(sp.package) ? sp.package : null;
+
+  // The consultation has its own page once the Hub has published it. Links in old posts and
+  // ads keep working and keep their campaign parameters; until then this page serves it.
+  if (slug === CONSULTATION_SERVICE && (await getServiceList().catch(() => null))?.pages.some((p) => p.slug === "beratung" && p.locales.includes(locale))) {
+    const carry = new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (typeof v === "string" && k !== "service" && k !== "package" ? [[k, v]] : [])));
+    redirect(`${spPath(locale, "beratung")}${carry.size ? `?${carry}` : ""}`);
+  }
 
   let service = slug ? await getHubService(slug, { fresh: true }) : null;
   let choices: HubService[] = [];

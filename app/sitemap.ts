@@ -6,6 +6,7 @@ import { portfolioProjectsAr } from "@/lib/portfolio.ar";
 import { leistungenServices } from "@/lib/services";
 import { leistungenServicesAr } from "@/lib/services.ar";
 import { getHubLandingRefs } from "@/lib/hub";
+import { getServiceList, spPath, type SpLocale } from "@/lib/service-pages";
 import { site } from "@/lib/site";
 
 /** Jeder Eintrag bekommt via alternates.languages einen hreflang-Verweis
@@ -85,8 +86,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
+  // Service pages from Witcher Hub: one permanent address per language. Filtered views
+  // (?industry, ?package) point to it as canonical and are not listed.
+  const offers = ((await getServiceList().catch(() => null))?.pages ?? []).flatMap((p) => {
+    const at = (l: SpLocale) => `${site.url}${spPath(l, p.slug)}`;
+    const languages = { ...Object.fromEntries(p.locales.map((l) => [l, at(l)])), ...(p.locales.includes("de") ? { "x-default": at("de") } : {}) };
+    return p.locales.map((l) => ({ url: at(l), lastModified: p.updatedAt ? new Date(p.updatedAt) : now, changeFrequency: "monthly" as const, priority: 0.9, alternates: { languages } }));
+  });
+
   return [
     ...staticPages,
+    ...offers,
     ...landing,
     ...servicePages,
     ...projects,

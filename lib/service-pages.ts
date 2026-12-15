@@ -1,0 +1,85 @@
+import { cache } from "react";
+
+/**
+ * Service pages (netwitcher.de/<service>, /ar/…, /en/…) come from Witcher Hub:
+ * texts, offers, prices and media. This file is the only place that talks to the
+ * Hub for them. The token stays on the server; prices are display only, the Hub
+ * computes every amount again when somebody books or buys.
+ */
+export type SpLocale = "ar" | "de" | "en";
+export type Flow = "BOOK_AND_PAY" | "BUY_THEN_INTAKE" | "SUBSCRIBE" | "SCOPE_AND_QUOTE" | "FREE_CONSULTATION";
+export type Pricing = { net: string; tax: string; gross: string; taxRatePercent: string; dueNow: string; currency: string };
+export type Offer = {
+  alias: string; key: string; group: string | null; flow: Flow; name: string; summary: string; deliverables: string[]; exclusions: string[]; count: number | null; durationMinutes: number | null;
+  priceMode: "FIXED" | "FROM" | "QUOTE"; monthly: boolean; paymentMode: string; pricing: Pricing | null; sale: { endsAt: string; regular: Pricing } | null; savingPercent: number | null;
+  credits: Record<string, number> | null; revisions: number | null; deliveryDays: number | null; minTermMonths: number | null; cancelNoticeDays: number | null; needsReview: boolean; highlighted: boolean;
+};
+export type GalleryItem = { id: string; kind: "video" | "image"; src: string; poster: string | null; alt: string; caption: string };
+export type Scope = { id: string; label: string; multiple: boolean; options: { value: string; label: string }[] };
+export type Extra = { id: string; name: string; minutes: number; pricing: Pricing | null };
+export type Experiment = { key: string; variants: { key: string; headline: string | null; highlight: string | null; subhead: string | null; agendaFirst: boolean }[] };
+export type SectionKey = "work" | "demo" | "offers" | "included" | "steps" | "fit" | "reviews" | "faq" | "closing";
+export type ServicePageData = {
+  slug: string; family: "A" | "B" | "C" | "D" | "E"; flow: Flow; locale: SpLocale; locales: SpLocale[]; industry: string; industries: string[]; version: number | null; preview: boolean;
+  name: string; kicker: string; headline: string; highlight: string; subhead: string; cta: string; note: string; groups: { key: string; label: string; cta: string }[];
+  hero: { image: string; video: string | null; alt: string; chip: string; focus: string | null } | null; galleryTitle: string; gallery: GalleryItem[];
+  demo: string; demoTitle: string; demoNote: string; sections: SectionKey[]; included: string[]; excluded: string[]; steps: { title: string; text: string }[]; fit: string[]; faqs: { id: string; q: string; a: string }[];
+  reviews: { id?: string; name: string; text: string; source?: string }[]; extras: Extra[]; scope: Scope[]; allowFiles: boolean; closingTitle: string; closingText: string; seoTitle: string; seoDescription: string; shareImage: string | null;
+  offers: Offer[]; booking: { bookable: boolean; locationType: "STUDIO" | "CUSTOMER_SITE" | "ONLINE"; allowPhone: boolean; defaultDurationMinutes: number; selfServiceHours: number | null } | null; experiments: Experiment[];
+};
+export type ServiceRef = { slug: string; locales: SpLocale[]; updatedAt: string | null; name: Partial<Record<SpLocale, string>> };
+export type Tracking = { meta: string | null; tiktok: string | null; ga4: string | null };
+
+export const SP_LIST_TAG = "service-pages";
+export const spTag = (slug: string) => `service-page:${slug}`;
+export const SLUG = /^[a-z0-9-]{2,60}$/;
+
+export const spPrefix = (locale: SpLocale) => (locale === "de" ? "" : `/${locale}`);
+export const spPath = (locale: SpLocale, slug: string) => `${spPrefix(locale)}/${slug}`;
+
+const config = () => {
+  const base = process.env.HUB_API_URL?.replace(/\/$/, "");
+  const token = process.env.HUB_WEBSITE_TOKEN;
+  return base && token ? { base, token } : null;
+};
+
+/** One server-side call to the Hub's website API. `null` when the Hub is not configured or not reachable. */
+export async function spHub(path: string, init: { method?: string; query?: URLSearchParams; json?: unknown; raw?: BodyInit; headers?: Record<string, string>; ip?: string; ua?: string; next?: { revalidate: number; tags: string[] }; timeout?: number } = {}): Promise<Response | null> {
+  const c = config();
+  if (!c) return null;
+  const q = init.query?.toString();
+  try {
+    return await fetch(`${c.base}/api/public/website/${path}${q ? `?${q}` : ""}`, {
+      method: init.method ?? "GET",
+      headers: { Authorization: `Bearer ${c.token}`, ...(init.json !== undefined ? { "Content-Type": "application/json" } : {}), ...(init.ip ? { "x-client-ip": init.ip } : {}), ...(init.ua ? { "x-client-ua": init.ua.slice(0, 400) } : {}), ...init.headers },
+      body: init.json !== undefined ? JSON.stringify(init.json) : init.raw,
+      ...(init.next ? { next: init.next } : { cache: "no-store" as const }),
+      signal: AbortSignal.timeout(init.timeout ?? 12000),
+    });
+  } catch (error) {
+    console.error("[service-pages] hub request failed", path.split("/")[0], error instanceof Error ? error.name : "error");
+    return null;
+  }
+}
+
+export const getServiceList = cache(async (): Promise<{ pages: ServiceRef[]; tracking: Tracking } | null> => {
+  const r = await spHub("service-pages", { next: { revalidate: 300, tags: [SP_LIST_TAG] } });
+  if (!r?.ok) return null;
+  const d = (await r.json()) as { pages?: ServiceRef[]; tracking?: Tracking };
+  return { pages: d.pages ?? [], tracking: d.tracking ?? { meta: null, tiktok: null, ga4: null } };
+});
+
+export class HubUnavailable extends Error {}
+
+/** An offer can end while a cached copy still carries it: from then on the regular price counts here as well. */
+const currentOffer = (o: Offer, now: number): Offer => (o.sale && Date.parse(o.sale.endsAt) <= now ? { ...o, pricing: o.sale.regular, sale: null, savingPercent: null } : o);
+
+export const getServicePage = cache(async (slug: string, locale: SpLocale, industry: string, preview: string): Promise<ServicePageData | null> => {
+  if (!SLUG.test(slug)) return null;
+  const query = new URLSearchParams({ locale, ...(industry ? { industry } : {}), ...(preview ? { preview } : {}) });
+  const r = await spHub(`service-pages/${slug}`, { query, ...(preview ? {} : { next: { revalidate: 300, tags: [spTag(slug)] } }) });
+  if (r?.status === 404) return null;
+  if (!r?.ok) throw new HubUnavailable();
+  const d = (await r.json()) as { page?: ServicePageData };
+  return d.page ? { ...d.page, offers: d.page.offers.map((o) => currentOffer(o, Date.now())) } : null;
+});
