@@ -4,7 +4,8 @@ export const site = {
   slogan: "Magic in Every Click",
   claim: "Digital Agency & Content-Studio in Berlin",
   // Verifizierte Unternehmensdaten (Impressum/Handelsregister)
-  url: "https://netwitcher.com",
+  // Hauptadresse: netwitcher.com leitet dauerhaft hierher um. Muss zu WEBSITE_PUBLIC_URL im Hub passen (Stripe-Rücksprung).
+  url: "https://netwitcher.de",
   email: "info@netwitcher.com",
   phone: "017673247186",
   phoneHref: "tel:017673247186",
