@@ -129,7 +129,7 @@ export function Details({ kind, offer, extras, total, kindOfSale, heading, onSlo
       </div>
     );
 
-  const label = callback ? t("callbackSend") : quote ? t("sendQuote") : free ? t("bookFree") : pays && total ? t("payNow", { price: price(total.dueNow, offer.pricing!.currency, locale) }) : t("sendRequest");
+  const label = callback ? t("callbackSend") : quote ? t("sendQuote") : free ? t("bookFree") : pays && total ? t("payNow", { price: price(total.dueNow, offer.pricing!.currency, locale) }) : t(calendar ? "sendRequest" : "callbackSend");
   const input = (name: "name" | "email" | "phone" | "company" | "address", props: React.InputHTMLAttributes<HTMLInputElement>) => <input name={name} value={v[name]} onChange={(e) => set({ [name]: e.target.value })} {...props} />;
 
   return (
@@ -258,7 +258,7 @@ export function Details({ kind, offer, extras, total, kindOfSale, heading, onSlo
           {pays && !callback && <Icon name="lock" size={22} />}
           <span>{state === "sending" ? t("sending") : label}</span>
         </button>
-        {!callback && <p className="sp-fine">{t(pays ? "stripe" : free ? "freeHint" : quote ? "quoteHint" : "requestHint")}</p>}
+        {!callback && <p className="sp-fine">{t(pays ? "stripe" : free ? "freeHint" : quote ? "quoteHint" : calendar ? "requestHint" : "orderHint")}</p>}
       </div>
     </form>
   );
