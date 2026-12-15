@@ -3,14 +3,14 @@ import type { Locale } from "@/lib/i18n/locale";
 
 /**
  * What a visitor can rely on before they book. Every line describes how the
- * booking actually works (price from the Hub incl. VAT, Stripe checkout, email
+ * booking actually works (net price, VAT and total from the Hub, Stripe checkout, email
  * confirmation, data used for the booking only); no ratings, counts or guarantees.
  */
 const COPY = {
   de: {
     title: "Gut zu wissen",
     items: [
-      ["Klarer Endpreis", "Du siehst den Preis inkl. MwSt., bevor du etwas bestätigst."],
+      ["Klarer Preis", "Pakete zeigen den Nettopreis. Vor dem Bezahlen siehst du MwSt. und Gesamtbetrag einzeln."],
       ["Sicher bezahlen", "Die Zahlung läuft über Stripe. Kartendaten sehen und speichern wir nicht."],
       ["Sofort Bescheid", "Du bekommst eine Bestätigung per E-Mail mit dem Termin für deinen Kalender."],
       ["Deine Daten bleiben bei der Buchung", "Wir nutzen sie nur für diesen Termin, nicht für Werbung ohne deine Zustimmung."],
@@ -20,12 +20,12 @@ const COPY = {
   ar: {
     title: "معلومات تهمك",
     items: [
-      ["سعر نهائي واضح", "ترى السعر شاملاً الضريبة قبل أن تؤكد أي شيء."],
+      ["سعر واضح", "أسعار الباقات صافية، وقبل الدفع ترى الضريبة والمجموع كلاً على حدة."],
       ["دفع آمن", "يتم الدفع عبر Stripe، ولا نرى بيانات بطاقتك ولا نحفظها."],
       ["تأكيد فوري", "تصلك رسالة تأكيد بالبريد الإلكتروني مع الموعد لإضافته إلى تقويمك."],
       ["بياناتك للحجز فقط", "نستخدمها لهذا الموعد فقط، ولا نرسل لك إعلانات بدون موافقتك."],
     ],
-    question: "عندك سؤال؟ راسلنا على واتساب",
+    question: "لديك سؤال؟ راسلنا على واتساب",
   },
 } as const;
 

@@ -15,16 +15,25 @@ export function StickyCta({ children }: { children: ReactNode }) {
       setShow(true);
       return;
     }
-    const io = new IntersectionObserver(([e]) => setShow(!e.isIntersecting && e.boundingClientRect.top < 0));
+    const root = document.documentElement;
+    const io = new IntersectionObserver(([e]) => {
+      setShow(!e.isIntersecting && e.boundingClientRect.top < 0);
+      // The floating WhatsApp button must not sit on top of the hero's button.
+      if (e.isIntersecting) root.dataset.lpHeroCta = "visible";
+      else delete root.dataset.lpHeroCta;
+    });
     io.observe(hero);
-    return () => io.disconnect();
+    return () => {
+      io.disconnect();
+      delete root.dataset.lpHeroCta;
+    };
   }, []);
   return (
     <div
       data-sticky-cta
       data-testid="sticky-cta"
       aria-hidden={!show}
-      className={`fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-[var(--lp-bg-to)] from-60% to-transparent px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-5 pe-[76px] transition duration-300 lg:hidden ${show ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0"}`}
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-[var(--lp-line)] bg-white px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 pe-[76px] transition duration-300 lg:hidden ${show ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0"}`}
     >
       {children}
     </div>

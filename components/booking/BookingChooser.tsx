@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { HubService } from "@/lib/hub";
 import { bookingHref } from "@/lib/booking-links";
-import { bookingText, formatMoney, pick } from "@/lib/booking-i18n";
+import { PackagePrice } from "@/components/booking/PackagePrice";
+import { bookingText, pick } from "@/lib/booking-i18n";
 import type { Locale } from "@/lib/i18n/locale";
 import { TrustPanel } from "@/components/booking/TrustPanel";
 
@@ -37,8 +38,7 @@ export function BookingChooser({ locale, services }: { locale: Locale; services:
                 <Link key={p.key} href={bookingHref(locale, s.slug, p.key)} className={`relative flex flex-col rounded border-2 bg-white p-5 transition hover:border-violet ${p.highlighted ? "border-violet" : "border-line"}`}>
                   {p.highlighted && <span className="absolute -top-3 start-4 rounded-full bg-sun px-3 py-0.5 text-xs font-bold">{t.recommended}</span>}
                   <span className="font-heading font-bold">{pick(p.name, locale)}</span>
-                  <span className="mt-1 font-heading text-2xl font-extrabold tabular-nums">{Number(p.pricing.gross) > 0 ? formatMoney(p.pricing.gross, p.pricing.currency, locale) : t.free}</span>
-                  {Number(p.pricing.gross) > 0 && <span className="text-xs text-ink-3">{t.gross}</span>}
+                  <PackagePrice pkg={p} locale={locale} size="text-2xl" className="mt-1" />
                   {pick(p.description, locale) && <span className="mt-3 text-sm text-ink-3">{pick(p.description, locale)}</span>}
                   <span className="mt-auto pt-4 text-sm font-bold text-violet">{c.choose} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span></span>
                 </Link>

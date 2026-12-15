@@ -1,11 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { attributionFromParams, type Attribution } from "@/lib/attribution";
 import { track } from "@/lib/track";
 import type { HubPackage, HubService } from "@/lib/hub";
 import type { Locale } from "@/lib/i18n/locale";
-import { bookingText, formatPrice as formatMoney, pick } from "@/lib/booking-i18n";
+import { bookingText, formatPrice as formatMoney, formatRate, pick } from "@/lib/booking-i18n";
+import { PackagePrice } from "@/components/booking/PackagePrice";
 
 /**
  * The booking experience of the approved campaign design: package, day and
@@ -59,29 +61,29 @@ const UI = {
     stageSelect: "الباقة والموعد",
     stagePay: "الدفع",
     stageConfirm: "التأكيد",
-    choosePackage: "اختار باقتك",
-    chooseTime: "اختار موعد التصوير",
+    choosePackage: "اختر الباقة",
+    chooseTime: "اختر موعد التصوير",
     tz: "بتوقيت برلين",
     total: "المجموع",
     toPayment: "متابعة للدفع",
     toConfirm: "متابعة للتأكيد",
     secure: "دفع آمن عبر Stripe",
-    freeNote: "مجاني وبدون التزام",
-    pickFirst: "اختار الباقة واليوم والوقت",
-    slotGone: "الوقت اللي اخترته ما عاد بيناسب مدة الباقة الجديدة. اختار وقت جديد لو سمحت.",
-    noDays: "ما في مواعيد فاضية بهالفترة.",
-    nextFree: "أقرب موعد فاضي",
+    freeNote: "مجاني ودون التزام",
+    pickFirst: "اختر الباقة واليوم والوقت",
+    slotGone: "الوقت الذي اخترته لا يناسب مدة الباقة الجديدة. يرجى اختيار وقت آخر.",
+    noDays: "لا توجد مواعيد متاحة في هذه الفترة.",
+    nextFree: "أقرب موعد متاح",
     edit: "تعديل",
-    details: "معلوماتك",
-    company: "عم احجز كشركة",
+    details: "بياناتك",
+    company: "أحجز باسم شركة",
     noteToggle: "أضف ملاحظة (اختياري)",
     payNow: (amount: string) => `ادفع ${amount} بأمان`,
     back: "رجوع",
-    recommended: "الأنسب",
+    recommended: "نوصي بها",
     monthly: "/ شهرياً",
     deposit: (amount: string) => `المستحق الآن: ${amount}`,
     close: "إغلاق",
-    backToPage: "رجوع للصفحة",
+    backToPage: "العودة إلى الصفحة",
   },
 } as const;
 
@@ -108,6 +110,7 @@ export function BookingStudio({
   landingPage = null,
   onClose,
   framed = false,
+  wanted = null,
 }: {
   locale: Locale;
   service: HubService;
@@ -120,7 +123,10 @@ export function BookingStudio({
   onClose?: () => void;
   /** Rendered inside a card (desktop landing page) rather than full width. */
   framed?: boolean;
+  /** Package picked elsewhere on the page; a new object selects it again. */
+  wanted?: { key: string } | null;
 }) {
+  const router = useRouter();
   const ui = UI[locale];
   const t = bookingText(locale);
   const intlLocale = locale === "ar" ? "ar-u-nu-latn" : "de-DE";
@@ -141,7 +147,7 @@ export function BookingStudio({
   const [notice, setNotice] = useState<string | null>(null);
   const wantedStart = useRef<string | null>(null);
 
-  const [details, setDetails] = useState<Details>({ business: false, firstName: "", lastName: "", email: "", phone: "", company: "", address: "", note: "", acceptTerms: false, website_url: "" });
+  const [details, setDetails] = useState<Details>({ business: true, firstName: "", lastName: "", email: "", phone: "", company: "", address: "", note: "", acceptTerms: false, website_url: "" });
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -257,16 +263,24 @@ export function BookingStudio({
   const choosePackage = (key: string) => {
     if (key === pkgKey) return;
     setPkgKey(key);
+    setHeld(null); // a hold belongs to the package it was made for
     setNotice(null);
     setError(null);
     track("package_selected", { service: service.slug, package: key, ...(landingPage ? { landingPage } : {}) });
   };
+  useEffect(() => {
+    if (!wanted || !packages.some((p) => p.key === wanted.key)) return;
+    setStage("select");
+    choosePackage(wanted.key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted]);
   const chooseDay = (d: string) => {
     setDay(d);
     setNotice(null);
     track("date_selected", { service: service.slug });
   };
   const chooseSlot = (s: Slot) => {
+    if (s.start !== slot?.start) setHeld(null);
     setSlot(s);
     setNotice(null);
     setError(null);
@@ -334,6 +348,8 @@ export function BookingStudio({
         service: service.slug,
         package: pkgKey ?? undefined,
         start: slot.start,
+        // Only compared by the Hub: if an offer ended in the meantime it refuses instead of charging another amount.
+        ...(pkg ? { expectedGross: pkg.pricing.gross } : {}),
         language: locale,
         acceptTerms: details.acceptTerms,
         website_url: details.website_url,
@@ -354,6 +370,12 @@ export function BookingStudio({
     if (!res || !res.ok || !data.ok) {
       setBusy(false);
       track("booking_failed", { service: service.slug, status: String(res?.status ?? 0) });
+      if (data.error === "price_changed") {
+        setStage("select");
+        setError(t.priceChanged);
+        router.refresh();
+        return;
+      }
       if (res?.status === 409) {
         setSlot(null);
         setStage("select");
@@ -379,16 +401,16 @@ export function BookingStudio({
 
   // ---------- rendering ----------
   const card = "rounded-[var(--lp-radius-card,14px)] border bg-white";
-  const ctaBtn = "flex h-[50px] w-full items-center justify-center gap-2 rounded-[var(--lp-radius-btn,14px)] bg-[var(--lp-cta,#FFD02A)] px-5 font-heading text-[1.15rem] font-extrabold text-[var(--lp-cta-text,#13102E)] shadow-[0_6px_18px_-8px_rgba(240,180,0,0.7)] transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50";
-  const input = "w-full rounded-[10px] border border-[#E3DDF2] bg-white px-4 py-3 text-[15px] text-[var(--lp-ink,#13102E)] outline-none transition focus:border-[var(--lp-accent,#6D3FE3)] focus:ring-2 focus:ring-[var(--lp-accent,#6D3FE3)]/20 aria-[invalid=true]:border-pink";
+  const ctaBtn = "flex h-[50px] w-full items-center justify-center gap-2 rounded-[var(--lp-radius-btn,14px)] bg-[var(--lp-cta,#FFD02A)] px-5 font-heading text-[1.15rem] font-bold text-[var(--lp-cta-text,#13102E)] transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50";
+  const input = "w-full rounded-[10px] border border-[var(--lp-line,#E3DDF2)] bg-white px-4 py-3 text-[15px] text-[var(--lp-ink,#13102E)] outline-none transition focus:border-[var(--lp-accent,#6D3FE3)] focus:ring-2 focus:ring-[var(--lp-accent,#6D3FE3)]/20 aria-[invalid=true]:border-pink";
 
   if (outcome) {
     return (
-      <div className={`${card} border-[#E3DDF2] p-7 text-center`} role="status" data-testid="booking-outcome">
+      <div className={`${card} border-[var(--lp-line,#E3DDF2)] p-7 text-center`} role="status" data-testid="booking-outcome">
         <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-[var(--lp-accent,#6D3FE3)] text-white">
           <svg viewBox="0 0 24 24" className="size-7" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </div>
-        <h2 ref={headingRef} tabIndex={-1} className="font-heading text-2xl font-extrabold outline-none">{outcome.kind === "CONFIRMED" ? t.confirmedTitle : t.requestedTitle}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="font-heading text-2xl font-bold outline-none">{outcome.kind === "CONFIRMED" ? t.confirmedTitle : t.requestedTitle}</h2>
         {slot && <p className="mt-2 font-bold">{fmtLong(slot)}</p>}
         <p className="mt-4 text-sm leading-relaxed text-ink-3">{outcome.kind === "CONFIRMED" ? t.confirmedBody : t.requestedBody}</p>
         <p className="mt-5 text-xs text-ink-3">{t.reference}: <span className="font-heading font-bold text-ink" dir="ltr">{outcome.reference}</span></p>
@@ -405,8 +427,8 @@ export function BookingStudio({
           const active = (stage === "select" ? 0 : 1) >= i;
           return (
             <li key={label} aria-current={(stage === "select" ? 0 : 1) === i ? "step" : undefined}>
-              <span className={`block text-center font-heading text-[1.05rem] ${active ? "font-extrabold text-[var(--lp-accent,#6D3FE3)]" : "font-semibold text-ink-3"}`}>{label}</span>
-              <span className={`mt-2.5 block h-[5px] rounded-full ${active ? "bg-[var(--lp-accent,#6D3FE3)]" : "bg-[#E7E1F7]"}`} />
+              <span className={`block text-center font-heading text-[1.05rem] ${active ? "font-bold text-[var(--lp-accent,#6D3FE3)]" : "font-semibold text-ink-3"}`}>{label}</span>
+              <span className={`mt-2.5 block h-[5px] rounded-full ${active ? "bg-[var(--lp-accent,#6D3FE3)]" : "bg-[var(--lp-line,#E7E1F7)]"}`} />
             </li>
           );
         })}
@@ -414,14 +436,26 @@ export function BookingStudio({
     </div>
   );
 
-  const totalRow = (
-    <div className={`${card} flex items-center justify-between gap-4 border-[#E3DDF2] px-5 py-3`} data-testid="booking-total">
-      <span className="text-[1.05rem] font-semibold">{ui.total}</span>
-      <span className="text-end">
-        <span className="block font-heading text-[1.75rem] font-black leading-none tabular-nums" dir="ltr">{pkg ? (Number(pkg.pricing.gross) > 0 ? money(pkg) : t.free) : "–"}</span>
-        {pkg && Number(pkg.pricing.gross) > 0 && <span className="mt-1 block text-[11px] text-ink-3">{t.gross}</span>}
-      </span>
+  // Net first, then tax and the amount actually due: the customer sees the full total before paying.
+  const priced = pkg && Number(pkg.pricing.gross) > 0;
+  const totalLine = (label: string, value: string, strong = false) => (
+    <div className={`flex items-baseline justify-between gap-4 ${strong ? "mt-2 border-t border-[var(--lp-line,#E3DDF2)] pt-2.5" : "text-[0.95rem] text-ink-2"}`}>
+      <dt className={strong ? "text-[1.05rem] font-bold" : ""}>{label}</dt>
+      <dd className={`tabular-nums ${strong ? "font-heading text-[1.5rem] font-bold leading-none" : ""}`} dir="ltr">{value}</dd>
     </div>
+  );
+  const totalRow = (
+    <dl className={`${card} space-y-1 border-[var(--lp-line,#E3DDF2)] px-5 py-3.5`} data-testid="booking-total">
+      {priced ? (
+        <>
+          {totalLine(t.net, money(pkg, pkg.pricing.net))}
+          {totalLine(t.vat(formatRate(pkg.pricing.taxRatePercent)), money(pkg, pkg.pricing.tax))}
+          {totalLine(t.totalGross, money(pkg), true)}
+        </>
+      ) : (
+        <div className="flex items-baseline justify-between gap-4"><dt className="font-semibold">{ui.total}</dt><dd className="font-heading text-[1.5rem] font-bold leading-none">{pkg ? t.free : "–"}</dd></div>
+      )}
+    </dl>
   );
 
   if (stage === "details") {
@@ -438,12 +472,12 @@ export function BookingStudio({
         {progress}
         <div className={`${card} mb-5 flex items-center justify-between gap-3 border-[var(--lp-accent,#6D3FE3)]/30 bg-[var(--lp-accent-soft,#F3EEFF)] px-4 py-3`}>
           <div className="min-w-0">
-            <p className="truncate font-heading font-extrabold">{pkg ? pick(pkg.name, locale) : pick(service.name, locale)}</p>
+            <p className="truncate font-heading font-bold">{pkg ? pick(pkg.name, locale) : pick(service.name, locale)}</p>
             {slot && <p className="text-sm text-ink-2">{fmtLong(slot)}</p>}
           </div>
           <button type="button" onClick={() => setStage("select")} className="shrink-0 text-sm font-bold text-[var(--lp-accent,#6D3FE3)] underline underline-offset-4">{ui.edit}</button>
         </div>
-        <h2 ref={headingRef} tabIndex={-1} className="mb-4 font-heading text-[1.6rem] font-black outline-none">{ui.details}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="mb-4 font-heading text-[1.6rem] font-bold outline-none">{ui.details}</h2>
         {error && <p role="alert" className="mb-4 rounded-[10px] border border-pink/40 bg-pink/10 px-4 py-3 text-sm">{error}</p>}
         <form className="grid gap-3.5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate>
           {field("firstName", t.firstName, "text", "given-name")}
@@ -499,8 +533,8 @@ export function BookingStudio({
 
       {hasPackages && (
         <section aria-labelledby="bs-pkg">
-          <h2 id="bs-pkg" className="mb-4 font-heading text-[1.75rem] font-black leading-tight">{ui.choosePackage}</h2>
-          {missingPackage && <p role="status" className="mb-3 rounded-[10px] bg-[#F3EEFF] p-3 text-sm text-ink-2">{t.packageUnavailable}</p>}
+          <h2 id="bs-pkg" className="mb-4 font-heading text-[1.75rem] font-bold leading-tight">{ui.choosePackage}</h2>
+          {missingPackage && <p role="status" className="mb-3 rounded-[10px] bg-[var(--lp-accent-soft,#F3EEFF)] p-3 text-sm text-ink-2">{t.packageUnavailable}</p>}
           <div className="space-y-3" role="radiogroup" aria-labelledby="bs-pkg">
             {packages.map((p) => {
               const selected = p.key === pkgKey;
@@ -513,36 +547,37 @@ export function BookingStudio({
                   aria-checked={selected}
                   data-testid={`package-${p.key}`}
                   onClick={() => choosePackage(p.key)}
-                  className={`relative flex w-full items-center gap-3.5 px-4 py-[18px] text-start transition ${card} ${selected ? "border-2 border-[var(--lp-accent,#6D3FE3)] bg-[var(--lp-accent-soft,#F3EEFF)] shadow-[0_8px_24px_-14px_rgba(109,63,227,0.55)]" : "border-[1.5px] border-[#E7E2F3] hover:border-[var(--lp-accent,#6D3FE3)]/50"}`}
+                  className={`relative flex w-full items-center gap-3.5 px-4 py-[18px] text-start transition ${card} ${selected ? "border-2 border-[var(--lp-accent,#6D3FE3)] bg-[var(--lp-accent-soft,#F3EEFF)]" : p.highlighted ? "border-2 border-[var(--lp-cta,#FFD02A)] hover:brightness-[0.98]" : "border-[1.5px] border-[var(--lp-line,#E7E2F3)] hover:border-[var(--lp-accent,#6D3FE3)]/50"} ${p.highlighted ? "!bg-[color-mix(in_srgb,var(--lp-cta,#FFD02A)_22%,white)] pb-[18px] pt-6" : ""}`}
                 >
-                  {p.highlighted && <span className="absolute -top-2.5 start-12 rounded-full bg-[var(--lp-cta,#FFD02A)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--lp-cta-text,#13102E)]">{ui.recommended}</span>}
-                  <span aria-hidden="true" className={`flex size-[26px] shrink-0 items-center justify-center rounded-full ${selected ? "bg-[var(--lp-accent,#6D3FE3)] text-white" : "border-2 border-[#C9C2DC] bg-white"}`}>
+                  {p.highlighted && <span className="absolute -top-3 start-4 rounded-[5px] bg-[var(--lp-cta,#FFD02A)] px-3 py-0.5 text-[0.9rem] font-bold text-[var(--lp-cta-text,#13102E)]">{ui.recommended}</span>}
+                  <span aria-hidden="true" className={`flex size-[26px] shrink-0 items-center justify-center rounded-full ${selected ? "bg-[var(--lp-accent,#6D3FE3)] text-white" : "border-2 border-[var(--lp-line,#C9C2DC)] bg-white"}`}>
                     {selected && <svg viewBox="0 0 24 24" className="size-4"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-heading text-[1.3rem] font-extrabold leading-snug">{pick(p.name, locale)}</span>
+                    <span className="block font-heading text-[1.3rem] font-bold leading-snug">{pick(p.name, locale)}</span>
                     {sub && <span className="mt-0.5 block text-[0.95rem] leading-snug text-ink-2">{sub}</span>}
                     {p.paymentMode !== "FULL" && p.paymentMode !== "FREE" && Number(p.pricing.dueNow) > 0 && <span className="mt-1 block text-xs text-ink-3">{ui.deposit(money(p, p.pricing.dueNow))}</span>}
                   </span>
-                  <span className="shrink-0 font-heading text-[1.65rem] font-black tabular-nums" dir="ltr">{Number(p.pricing.gross) > 0 ? money(p) : t.free}</span>
+                  <PackagePrice pkg={p} locale={locale} size="text-[1.5rem]" note={false} className="w-min shrink-0 [&>span]:flex-col [&>span]:items-end" />
                 </button>
               );
             })}
           </div>
+          {priced && <p className="mt-2.5 text-[13px] text-ink-3">{t.plusVat(formatRate(pkg.pricing.taxRatePercent))}</p>}
         </section>
       )}
 
       <section aria-labelledby="bs-time" className={hasPackages ? "mt-8" : ""}>
-        <h2 id="bs-time" className="flex items-center gap-3 font-heading text-[1.6rem] font-black leading-tight">
+        <h2 id="bs-time" className="flex items-center gap-3 font-heading text-[1.6rem] font-bold leading-tight">
           <svg viewBox="0 0 24 24" aria-hidden="true" className="size-[30px] shrink-0"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.9" /><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" /></svg>
           {ui.chooseTime}
         </h2>
         <div className="mt-5 flex items-center justify-center gap-10">
-          <button type="button" onClick={() => shift(-1)} disabled={offset === 0} aria-label={t.earlier} className="rounded-full p-1.5 text-ink transition hover:bg-[#F3EEFF] disabled:opacity-25"><Chevron dir="start" /></button>
-          <p className="min-w-[8.5rem] text-center font-heading text-[1.2rem] font-extrabold" aria-live="polite">{monthLabel}</p>
-          <button type="button" onClick={() => shift(1)} disabled={offset >= MAX_OFFSET} aria-label={t.later} className="rounded-full p-1.5 text-ink transition hover:bg-[#F3EEFF] disabled:opacity-25"><Chevron dir="end" /></button>
+          <button type="button" onClick={() => shift(-1)} disabled={offset === 0} aria-label={t.earlier} className="rounded-full p-1.5 text-ink transition hover:bg-[var(--lp-accent-soft,#F3EEFF)] disabled:opacity-25"><Chevron dir="start" /></button>
+          <p className="min-w-[8.5rem] text-center font-heading text-[1.2rem] font-bold" aria-live="polite">{monthLabel}</p>
+          <button type="button" onClick={() => shift(1)} disabled={offset >= MAX_OFFSET} aria-label={t.later} className="rounded-full p-1.5 text-ink transition hover:bg-[var(--lp-accent-soft,#F3EEFF)] disabled:opacity-25"><Chevron dir="end" /></button>
         </div>
-        {requestMode && <p className="mt-3 rounded-[10px] bg-[#F3EEFF] px-4 py-3 text-sm">{t.requestMode}</p>}
+        {requestMode && <p className="mt-3 rounded-[10px] bg-[var(--lp-accent-soft,#F3EEFF)] px-4 py-3 text-sm">{t.requestMode}</p>}
         {notice && <p role="alert" data-testid="slot-notice" className="mt-3 rounded-[10px] border border-[var(--lp-cta,#FFD02A)] bg-[#FFF8DB] px-4 py-3 text-sm font-semibold">{notice}</p>}
 
         {slotsState === "error" ? (
@@ -564,10 +599,10 @@ export function BookingStudio({
                     aria-selected={selected}
                     disabled={!open}
                     onClick={() => chooseDay(d)}
-                    className={`flex h-[66px] w-[calc((100%-27px)/4)] min-w-[72px] shrink-0 snap-start flex-col items-center justify-center rounded-[10px] border transition ${selected ? "border-[var(--lp-accent,#6D3FE3)] bg-[var(--lp-accent,#6D3FE3)] text-white" : open ? "border-[#E3DDF2] bg-white hover:border-[var(--lp-accent,#6D3FE3)]/60" : "border-transparent bg-[#F4F1FA] text-ink-3/50"}`}
+                    className={`flex h-[66px] w-[calc((100%-27px)/4)] min-w-[72px] shrink-0 snap-start flex-col items-center justify-center rounded-[10px] border transition ${selected ? "border-[var(--lp-accent,#6D3FE3)] bg-[var(--lp-accent,#6D3FE3)] text-white" : open ? "border-[var(--lp-line,#E3DDF2)] bg-white hover:border-[var(--lp-accent,#6D3FE3)]/60" : "border-transparent bg-[var(--lp-mute,#F4F1FA)] text-ink-3/50"}`}
                   >
                     <span className={`text-[0.9rem] leading-tight ${selected ? "font-semibold" : ""}`}>{fmtWeekday(d)}</span>
-                    <span className="font-heading text-[1.4rem] font-extrabold leading-tight tabular-nums">{fmtDayNum(d)}</span>
+                    <span className="font-heading text-[1.4rem] font-bold leading-tight tabular-nums">{fmtDayNum(d)}</span>
                   </button>
                 );
               })}
@@ -586,7 +621,7 @@ export function BookingStudio({
                     aria-checked={selected}
                     onClick={() => chooseSlot(s)}
                     dir="ltr"
-                    className={`h-[40px] rounded-[9px] border text-[1.05rem] tabular-nums transition ${selected ? "border-[var(--lp-accent,#6D3FE3)] bg-[var(--lp-accent,#6D3FE3)] font-bold text-white" : "border-[#E3DDF2] bg-white hover:border-[var(--lp-accent,#6D3FE3)]"}`}
+                    className={`h-[40px] rounded-[9px] border text-[1.05rem] tabular-nums transition ${selected ? "border-[var(--lp-accent,#6D3FE3)] bg-[var(--lp-accent,#6D3FE3)] font-bold text-white" : "border-[var(--lp-line,#E3DDF2)] bg-white hover:border-[var(--lp-accent,#6D3FE3)]"}`}
                   >
                     {fmtTime(s.start)}
                   </button>

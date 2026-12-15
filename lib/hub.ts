@@ -24,7 +24,10 @@ export type HubPackage = {
   deliveryDays: number | null;
   paymentMode: "FULL" | "DEPOSIT_PERCENT" | "DEPOSIT_FIXED" | "FREE";
   highlighted: boolean;
+  /** What the package costs now. */
   pricing: HubPricing;
+  /** A running limited offer: when it ends and the price that applies otherwise. */
+  sale: { endsAt: string; regular: HubPricing } | null;
 };
 
 export type HubService = {
@@ -48,12 +51,28 @@ export const hubConfigured = () => hubConfig() !== null;
 
 const isText = (v: unknown): v is HubText => !!v && typeof v === "object" && !Array.isArray(v);
 const MONEY = /^\d+\.\d{2}$/;
+const isPricing = (v: unknown): v is HubPricing => {
+  const p = v as Partial<HubPricing> | null;
+  return !!p && [p.net, p.gross, p.dueNow, p.tax].every((x) => typeof x === "string" && MONEY.test(x)) && typeof p.currency === "string";
+};
+
+/**
+ * The catalogue is cached for a few minutes, so an offer can end while a cached copy
+ * still carries it. From its end on, the regular price counts here as well
+ * (the Hub charges the regular price from the same instant).
+ */
+function currentPrice(p: Partial<HubPackage>, now: number): Pick<HubPackage, "pricing" | "sale"> | null {
+  if (!isPricing(p.pricing)) return null;
+  const ends = typeof p.sale?.endsAt === "string" ? Date.parse(p.sale.endsAt) : NaN;
+  if (!p.sale || Number.isNaN(ends) || !isPricing(p.sale.regular)) return { pricing: p.pricing, sale: null };
+  return now < ends ? { pricing: p.pricing, sale: { endsAt: p.sale.endsAt, regular: p.sale.regular } } : { pricing: p.sale.regular, sale: null };
+}
 
 function parsePackage(raw: unknown): HubPackage | null {
   const p = raw as Partial<HubPackage> | null;
-  if (!p || typeof p.key !== "string" || !isText(p.name) || !p.pricing) return null;
-  const pr = p.pricing;
-  if (![pr.net, pr.gross, pr.dueNow, pr.tax].every((v) => typeof v === "string" && MONEY.test(v)) || typeof pr.currency !== "string") return null;
+  if (!p || typeof p.key !== "string" || !isText(p.name)) return null;
+  const price = currentPrice(p, Date.now());
+  if (!price) return null;
   return {
     key: p.key,
     name: p.name,
@@ -65,7 +84,7 @@ function parsePackage(raw: unknown): HubPackage | null {
     deliveryDays: typeof p.deliveryDays === "number" ? p.deliveryDays : null,
     paymentMode: (p.paymentMode ?? "FULL") as HubPackage["paymentMode"],
     highlighted: Boolean(p.highlighted),
-    pricing: pr as HubPricing,
+    ...price,
   };
 }
 
