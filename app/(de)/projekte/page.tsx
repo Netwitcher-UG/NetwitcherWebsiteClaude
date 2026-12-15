@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: "Projekte & Case Studies, Content, Websites & Kampagnen",
   description:
     "So arbeitet Netwitcher: Case Studies aus Food, Beauty, E-Commerce, Handwerk und B2B: Herausforderung, Lösung und Ergebnis pro Projekt. Aus Berlin, für ganz Deutschland.",
+  alternates: { canonical: "/projekte" },
 };
 
 export default function ProjektePage() {

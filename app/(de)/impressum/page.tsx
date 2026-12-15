@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "Impressum",
   description: `Impressum der ${site.legalName}, Berlin.`,
   robots: { index: false },
+  alternates: { canonical: "/impressum" },
 };
 
 export default function ImpressumPage() {

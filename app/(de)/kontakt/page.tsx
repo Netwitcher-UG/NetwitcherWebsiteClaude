@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Kontakt und Anfrage",
   description:
     "Erzähl uns in drei kurzen Schritten, was ansteht: Content, Fotoshooting, Social Media, Ads, Website, SEO, Branding oder Software. Antwort innerhalb eines Werktags. Aus Berlin.",
+  alternates: { canonical: "/kontakt" },
 };
 
 export default function KontaktPage() {

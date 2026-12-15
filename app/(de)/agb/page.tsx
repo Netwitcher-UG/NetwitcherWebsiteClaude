@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "AGB, Allgemeine Geschäftsbedingungen",
   description: `Allgemeine Geschäftsbedingungen der ${site.legalName}, Berlin.`,
   robots: { index: false },
+  alternates: { canonical: "/agb" },
 };
 
 // TODO: AGB rechtlich prüfen lassen und Platzhalter ersetzen – dieser Text ist

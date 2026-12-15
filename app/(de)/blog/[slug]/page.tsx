@@ -19,7 +19,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const post = getPost(slug);
   if (!post) return {};
-  return { title: post.title, description: post.seoDescription };
+  return { title: post.title, description: post.seoDescription, alternates: { canonical: `/blog/${slug}` } };
 }
 
 const dateFmt = new Intl.DateTimeFormat("de-DE", {
