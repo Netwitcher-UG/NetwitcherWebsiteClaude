@@ -11,7 +11,7 @@ import { LandingVisit } from "@/components/landing/LandingVisit";
 import { FunnelReporter } from "@/components/landing/FunnelReporter";
 import { getHubService, type HubBlock, type HubLandingPage } from "@/lib/hub";
 import { bookingHref } from "@/lib/booking-links";
-import { formatMoney } from "@/lib/booking-i18n";
+import { PackagePrice } from "@/components/booking/PackagePrice";
 import { attributionQuery, type Attribution } from "@/lib/attribution";
 import { withLocale, type Locale } from "@/lib/i18n/locale";
 import { getProject } from "@/lib/portfolio";
@@ -20,8 +20,8 @@ import { whatsappHref } from "@/lib/site";
 import { CampaignLanding } from "@/components/landing/campaign/CampaignLanding";
 
 const UI = {
-  de: { draft: "Vorschau – nicht öffentlich", unpublished: "Vorschau der zuletzt gespeicherten Version", request: "Jetzt anfragen", whatsapp: "Über WhatsApp beraten lassen", from: "ab", gross: "inkl. MwSt.", sample: "Aus unserer Arbeit", outputs: (n: number) => `${n} Ergebnisse`, hours: (h: string) => `${h} Std.` },
-  ar: { draft: "معاينة – غير منشورة", unpublished: "معاينة آخر إصدار محفوظ", request: "أرسل طلبك الآن", whatsapp: "استشرنا عبر واتساب", from: "ابتداءً من", gross: "شامل الضريبة", sample: "من شغلنا", outputs: (n: number) => `${n} مخرجات`, hours: (h: string) => `${h} ساعة` },
+  de: { draft: "Vorschau – nicht öffentlich", unpublished: "Vorschau der zuletzt gespeicherten Version", request: "Jetzt anfragen", whatsapp: "Über WhatsApp beraten lassen", from: "ab", sample: "Aus unserer Arbeit", outputs: (n: number) => `${n} Ergebnisse`, hours: (h: string) => `${h} Std.` },
+  ar: { draft: "معاينة – غير منشورة", unpublished: "معاينة آخر إصدار محفوظ", request: "أرسل طلبك الآن", whatsapp: "استشرنا عبر واتساب", from: "ابتداءً من", sample: "من أعمالنا", outputs: (n: number) => `${n} مخرجات`, hours: (h: string) => `${h} ساعة` },
 } as const;
 
 type Cta = { label: string; href: string; variant?: string };
@@ -94,7 +94,7 @@ export async function LandingPage({ page, locale, attribution }: { page: HubLand
                       <div className="min-w-0">
                         <p className="truncate font-heading text-sm font-bold">{pick(lead.name)}</p>
                         <p className="text-xs text-ink-3">{[lead.durationMinutes ? ui.hours(String(Math.round((lead.durationMinutes / 60) * 10) / 10)) : null, lead.deliverableCount ? ui.outputs(lead.deliverableCount) : null].filter(Boolean).join(" · ")}</p>
-                        {cheapest && <p className="mt-0.5 text-sm"><span className="text-ink-3">{ui.from} </span><span className="font-heading font-extrabold tabular-nums">{formatMoney(cheapest.pricing.gross, cheapest.pricing.currency, locale)}</span> <span className="text-xs text-ink-3">{ui.gross}</span></p>}
+                        {cheapest && <div className="mt-0.5 flex gap-1.5 text-sm"><span className="text-ink-3">{ui.from}</span><PackagePrice pkg={cheapest} locale={locale} size="text-sm" /></div>}
                       </div>
                     )}
                   </div>

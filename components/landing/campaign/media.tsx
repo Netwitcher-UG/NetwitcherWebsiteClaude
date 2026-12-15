@@ -63,7 +63,7 @@ export function HeroVideo({ video, closeLabel, playLabel }: { video: { src: stri
   const file = !embedOf(video.src);
   return (
     <>
-      <button type="button" onClick={() => { setOpen(true); track("video_played", { where: "hero" }); }} aria-label={video.label || playLabel} data-testid="hero-video" className="group relative block aspect-[1.92/1] w-full overflow-hidden rounded-[var(--lp-radius-media,20px)] bg-[#1d1838] shadow-[0_18px_40px_-22px_rgba(19,16,46,0.6)]">
+      <button type="button" onClick={() => { setOpen(true); track("video_played", { where: "hero" }); }} aria-label={video.label || playLabel} data-testid="hero-video" className="group relative block aspect-[1.92/1] w-full overflow-hidden rounded-[var(--lp-radius-media,20px)] bg-[var(--lp-ink,#1d1838)]">
         {file && video.autoplay ? (
           <video src={video.src} poster={video.poster || undefined} autoPlay muted loop playsInline preload="metadata" className="absolute inset-0 size-full object-cover" />
         ) : video.poster ? (
@@ -73,34 +73,28 @@ export function HeroVideo({ video, closeLabel, playLabel }: { video: { src: stri
         ) : null}
         <span className="absolute inset-0 bg-gradient-to-t from-black/25 to-transparent" />
         <span className="absolute inset-0 flex items-center justify-center transition group-hover:scale-105"><PlayBadge /></span>
-        {video.label && <span className="absolute bottom-3 start-3 rounded-[10px] border border-white/25 bg-black/60 px-3 py-1.5 text-[0.9rem] font-bold text-white backdrop-blur">{video.label}</span>}
+        {video.label && <span className="absolute bottom-3 start-3 rounded-[8px] bg-black/75 px-3 py-1.5 text-[0.9rem] font-bold text-white">{video.label}</span>}
       </button>
       {open && <MediaViewer items={[{ src: video.src, poster: video.poster, title: video.label, orientation: "horizontal" }]} index={0} onIndex={() => undefined} onClose={() => setOpen(false)} closeLabel={closeLabel} />}
     </>
   );
 }
 
-/** "من شغلنا": three vertical thumbnails on mobile, more by swiping; opens the player. */
+/** Work samples: up to two side by side, three or more as a swipeable strip; opens the player. */
 export function ReelsStrip({ items, headline, closeLabel }: { items: Media[]; headline: string; closeLabel: string }) {
   const [open, setOpen] = useState<number | null>(null);
   if (!items.length) return null;
   return (
-    <section className="pt-7" data-testid="reels">
-      {headline && (
-        <h2 className="flex items-center gap-4 font-heading text-[1.5rem] font-black">
-          <span aria-hidden="true" className="h-px flex-1 bg-[#DCD5EE]" />
-          {headline}
-          <span aria-hidden="true" className="h-px flex-1 bg-[#DCD5EE]" />
-        </h2>
-      )}
-      <div className="-mx-4 mt-4 flex snap-x gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-3 lg:overflow-visible lg:px-0">
+    <section className="pt-10 lg:pt-14" data-testid="reels">
+      {headline && <h2 className="font-heading text-[1.6rem] font-bold leading-tight lg:text-[2rem]">{headline}</h2>}
+      <div className={items.length <= 2 ? "mt-4 grid grid-cols-2 gap-2 lg:gap-3" : "-mx-4 mt-4 flex snap-x gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-3 lg:overflow-visible lg:px-0"}>
         {items.map((m, i) => (
           <button
             key={`${m.src}-${i}`}
             type="button"
             onClick={() => { setOpen(i); track("portfolio_viewed", { item: String(i + 1) }); }}
             aria-label={m.title || headline}
-            className={`group relative shrink-0 snap-start overflow-hidden rounded-[14px] bg-[#1d1838] ${m.orientation === "horizontal" ? "aspect-video w-[min(72vw,320px)] lg:w-auto" : "aspect-[4/5] w-[calc((100%-16px)/3)] min-w-[100px] lg:w-auto"}`}
+            className={`group relative shrink-0 snap-start overflow-hidden rounded-[var(--lp-radius-media,14px)] bg-[var(--lp-ink,#1d1838)] ${items.length <= 2 ? "aspect-[4/5]" : m.orientation === "horizontal" ? "aspect-video w-[min(72vw,320px)] lg:w-auto" : "aspect-[4/5] w-[calc((100%-16px)/3)] min-w-[100px] lg:w-auto"}`}
           >
             {m.poster ? <img src={m.poster} alt="" loading="lazy" className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105" /> : embedOf(m.src) ? null : <video src={`${m.src}#t=0.5`} preload="metadata" muted playsInline className="absolute inset-0 size-full object-cover" />}
             <span className="absolute inset-x-0 bottom-2.5 flex justify-center"><PlayBadge size="sm" /></span>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { BookingStudio } from "@/components/booking/BookingStudio";
+import { YearEndStrip, type RunningOffer } from "@/components/landing/campaign/YearEndBand";
 import { BrandStar, BrandWordmark } from "@/components/brand/Logo";
 import type { HubService } from "@/lib/hub";
 import type { Locale } from "@/lib/i18n/locale";
@@ -27,17 +28,18 @@ function useDesktop(): boolean | null {
  * landing page instead (same URL, campaign parameters and choices kept). Without
  * JavaScript it is an ordinary link to /buchen with the same attribution.
  */
-export function OpenBookingLink({ href, className, children, where, testId }: { href: string; className: string; children: ReactNode; where: string; testId?: string }) {
+export function OpenBookingLink({ href, className, children, where, testId, pkg, label }: { href: string; className: string; children: ReactNode; where: string; testId?: string; /** Preselects this package in the booking. */ pkg?: string; label?: string }) {
   return (
     <a
       href={href}
       className={className}
       data-testid={testId}
+      aria-label={label}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
         track("booking_cta_clicked", { where });
-        window.dispatchEvent(new CustomEvent(OPEN));
+        window.dispatchEvent(new CustomEvent<string | undefined>(OPEN, { detail: pkg }));
       }}
     >
       {children}
@@ -50,9 +52,10 @@ export function OpenBookingLink({ href, className, children, where, testId }: { 
  * marketing column. Mobile: a full-screen layer over the page that the
  * back button (or ×) closes without losing the selection.
  */
-export function CampaignBooking({ locale, service, packageKeys, initialPackage, links, landingPage, closeLabel, homeHref }: { locale: Locale; service: HubService; packageKeys: string[]; initialPackage: string | null; links: { terms: string; privacy: string }; landingPage: string; closeLabel: string; homeHref: string }) {
+export function CampaignBooking({ locale, service, packageKeys, initialPackage, links, landingPage, closeLabel, homeHref, offer }: { locale: Locale; service: HubService; packageKeys: string[]; initialPackage: string | null; links: { terms: string; privacy: string }; landingPage: string; closeLabel: string; homeHref: string; offer: RunningOffer | null }) {
   const desktop = useDesktop();
   const [open, setOpen] = useState(false);
+  const [wanted, setWanted] = useState<{ key: string } | null>(null);
   const pushed = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -65,7 +68,9 @@ export function CampaignBooking({ locale, service, packageKeys, initialPackage, 
   }, []);
 
   useEffect(() => {
-    const onOpen = () => {
+    const onOpen = (e: Event) => {
+      const key = (e as CustomEvent<string | undefined>).detail;
+      if (key) setWanted({ key });
       if (window.matchMedia("(min-width: 1024px)").matches) {
         panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         panel.current?.querySelector<HTMLElement>("[role=radio]")?.focus({ preventScroll: true });
@@ -120,11 +125,11 @@ export function CampaignBooking({ locale, service, packageKeys, initialPackage, 
     }
   }, [desktop, open]);
 
-  const studio = <BookingStudio locale={locale} service={service} initialPackage={initialPackage} packageKeys={packageKeys} links={links} landingPage={landingPage} onClose={desktop ? undefined : close} framed={Boolean(desktop)} />;
+  const studio = <BookingStudio locale={locale} service={service} initialPackage={wanted?.key ?? initialPackage} wanted={wanted} packageKeys={packageKeys} links={links} landingPage={landingPage} onClose={desktop ? undefined : close} framed={Boolean(desktop)} />;
 
   if (desktop) {
     return (
-      <div ref={panel} id="buchen" className="scroll-mt-28 rounded-[24px] border border-[#E6E0F4] bg-white/85 p-7 shadow-[0_30px_60px_-40px_rgba(19,16,46,0.45)] backdrop-blur" data-testid="booking-panel">
+      <div ref={panel} id="buchen" className="scroll-mt-28 rounded-[var(--lp-radius-media,20px)] border border-[var(--lp-line,#E6E0F4)] bg-white p-7" data-testid="booking-panel">
         {studio}
       </div>
     );
@@ -142,7 +147,7 @@ export function CampaignBooking({ locale, service, packageKeys, initialPackage, 
             <svg viewBox="0 0 24 24" className="size-7" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
           </button>
         </div>
-        <div className="pt-3">{studio}</div>
+        <div className="pt-1">{offer && <YearEndStrip offer={offer} locale={locale} />}{studio}</div>
       </div>
     </div>
   );

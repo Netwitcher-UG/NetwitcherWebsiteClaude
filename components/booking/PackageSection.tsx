@@ -3,7 +3,8 @@ import { Reveal } from "@/components/Reveal";
 import { SectionHeading } from "@/components/SectionHeading";
 import { getHubService, type HubService } from "@/lib/hub";
 import { bookingHref } from "@/lib/booking-links";
-import { bookingText, formatMoney, pick } from "@/lib/booking-i18n";
+import { PackagePrice } from "@/components/booking/PackagePrice";
+import { bookingText, formatMoney, formatSaleEnd, pick } from "@/lib/booking-i18n";
 import { withLocale, type Locale } from "@/lib/i18n/locale";
 
 const COPY = {
@@ -34,8 +35,8 @@ export async function PackageSection({ slug, locale, service: given, id = "paket
                 <article className={`relative flex h-full flex-col rounded-[24px] border-2 bg-white p-7 ${p.highlighted ? "border-violet shadow-lg shadow-violet/10" : "border-line"}`}>
                   {p.highlighted && <span className="absolute -top-3 start-6 rounded-full bg-sun px-3 py-0.5 text-xs font-bold">{t.recommended}</span>}
                   <h3 className="font-heading text-xl font-bold">{pick(p.name, locale)}</h3>
-                  <p className="mt-3 font-heading text-3xl font-extrabold tabular-nums">{priced ? formatMoney(p.pricing.gross, p.pricing.currency, locale) : t.free}</p>
-                  {priced && <p className="text-xs text-ink-3">{t.gross} · {t.netNote(formatMoney(p.pricing.net, p.pricing.currency, locale))}</p>}
+                  <PackagePrice pkg={p} locale={locale} className="mt-3" />
+                  {p.sale && <p className="mt-1 text-[13px] font-semibold">{t.saleUntil(formatSaleEnd(p.sale.endsAt, locale))}</p>}
                   {pick(p.description, locale) && <p className="mt-4 text-sm leading-relaxed text-ink-3">{pick(p.description, locale)}</p>}
                   <ul className="mt-5 space-y-2 text-sm">
                     {p.deliverables.map((d, k) => (

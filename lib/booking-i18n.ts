@@ -20,6 +20,14 @@ export function formatMoney(amount: string, currency: string, locale: Locale): s
   return new Intl.NumberFormat(locale === "ar" ? "ar-u-nu-latn" : "de-DE", { style: "currency", currency }).format(n);
 }
 
+/** "19.00" → "19": the tax rate as people read it. */
+export const formatRate = (rate: string) => String(Number(rate));
+
+/** Last moment of an offer as a date; the stored end is the midnight after it. */
+export function formatSaleEnd(endsAt: string, locale: Locale, withTime = false): string {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : "de-DE", { day: "numeric", month: "long", timeZone: "Europe/Berlin", ...(withTime ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" as const } : {}) }).format(Date.parse(endsAt) - 60000);
+}
+
 export const BOOKING_TEXT = {
   de: {
     pageTitle: "Termin buchen",
@@ -35,8 +43,14 @@ export const BOOKING_TEXT = {
     deliveryDays: (n: number) => `Lieferzeit: ${n} Tage nach dem Termin`,
     duration: (m: number) => (m % 60 === 0 ? `${m / 60} Std. Termin` : `${m} Min. Termin`),
     recommended: "Unsere Empfehlung",
-    gross: "inkl. MwSt.",
-    netNote: (net: string) => `${net} netto`,
+    net: "Netto",
+    plusVat: (rate: string) => `zzgl. ${rate} % MwSt.`,
+    vat: (rate: string) => `${rate} % MwSt.`,
+    totalGross: "Gesamt inkl. MwSt.",
+    regular: "Regulärer Preis",
+    offerPrice: "Angebotspreis",
+    saleUntil: (date: string) => `Angebotspreis bis ${date}`,
+    priceChanged: "Der Preis dieses Pakets hat sich gerade geändert. Hier sind die aktuellen Preise, bitte prüfe deine Auswahl. Es wurde nichts gebucht.",
     dueNowFull: "Bezahlt wird bei der Buchung.",
     dueNowDeposit: (amount: string) => `Bei der Buchung: ${amount} Anzahlung, Rest nach Absprache.`,
     free: "Kostenlos",
@@ -118,8 +132,14 @@ export const BOOKING_TEXT = {
     deliveryDays: (n: number) => `مدة التسليم: ${n} أيام بعد الموعد`,
     duration: (m: number) => (m % 60 === 0 ? `موعد لمدة ${m / 60} ساعة` : `موعد لمدة ${m} دقيقة`),
     recommended: "ننصح بها",
-    gross: "شامل الضريبة",
-    netNote: (net: string) => `${net} صافي`,
+    net: "السعر الصافي",
+    plusVat: (rate: string) => `غير شامل الضريبة (MwSt.\u00a0${rate}%)`,
+    vat: (rate: string) => `ضريبة القيمة المضافة (MwSt. ${rate}%)`,
+    totalGross: "المجموع مع الضريبة",
+    regular: "السعر الأساسي",
+    offerPrice: "سعر العرض",
+    saleUntil: (date: string) => `سعر العرض حتى ${date}`,
+    priceChanged: "تغيّر سعر هذه الباقة للتو. هذه هي الأسعار الحالية، يرجى مراجعة اختيارك. لم يتم حجز أي شيء.",
     dueNowFull: "يتم الدفع عند الحجز.",
     dueNowDeposit: (amount: string) => `عند الحجز: دفعة مقدمة ${amount}، والباقي حسب الاتفاق.`,
     free: "مجاناً",

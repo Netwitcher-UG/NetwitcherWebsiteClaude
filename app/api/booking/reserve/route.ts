@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { NextRequest } from "next/server";
 import { hubBookingCall, visitorIp } from "@/lib/hub";
 import { sanitizeAttribution } from "@/lib/attribution";
@@ -26,6 +27,8 @@ export async function POST(request: NextRequest) {
   const service = str(b.service, 80);
   const pkg = str(b.package, 60);
   const start = str(b.start, 40);
+  // The total the visitor saw. The Hub only compares it with its own price.
+  const expectedGross = /^\d{1,10}\.\d{2}$/.test(str(b.expectedGross, 14)) ? str(b.expectedGross, 14) : null;
   const customer = {
     firstName: str(c.firstName, 80),
     lastName: str(c.lastName, 80),
@@ -48,5 +51,8 @@ export async function POST(request: NextRequest) {
   // Campaign labels only; re-validated here and again in the Hub. Never affects price or availability.
   const attribution = sanitizeAttribution(b.attribution);
   const language = b.language === "ar" ? "ar" : b.language === "en" ? "en" : "de";
-  return hubBookingCall("reservations", { method: "POST", ip, body: { service, ...(pkg ? { package: pkg } : {}), start: new Date(start).toISOString(), language, customer, ...(attribution ? { attribution } : {}) } });
+  const res = await hubBookingCall("reservations", { method: "POST", ip, body: { service, ...(pkg ? { package: pkg } : {}), start: new Date(start).toISOString(), ...(expectedGross ? { expectedGross } : {}), language, customer, ...(attribution ? { attribution } : {}) } });
+  // The visitor saw an outdated price: drop the cached catalogue so the page shows the current one.
+  if (res.status === 409 && ((await res.clone().json()) as { error?: string }).error === "price_changed") revalidateTag("hub-catalog");
+  return res;
 }
