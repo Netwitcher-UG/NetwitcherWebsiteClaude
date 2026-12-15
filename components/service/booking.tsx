@@ -45,7 +45,8 @@ export function FlowView() {
   const calendar = offer ? isCalendar(offer) : page.flow === "BOOK_AND_PAY" || page.flow === "FREE_CONSULTATION";
   const free = offer?.flow === "FREE_CONSULTATION" || (offer?.pricing ? cents(offer.pricing.gross) === 0 : false);
   const quote = offer ? isQuote(offer) && !calendar : page.flow === "SCOPE_AND_QUOTE";
-  const request = !free && calendar && Boolean(offer && (offer.needsReview || offer.priceMode !== "FIXED" || slotMode === "REQUEST"));
+  // The Hub takes these without payment: a price to check, no online payment yet, or a calendar it could not read.
+  const request = !free && !quote && Boolean(offer && (offer.needsReview || (calendar && (offer.priceMode !== "FIXED" || slotMode === "REQUEST"))));
   const total = offer ? totalOf(offer, chosenExtras.map((e) => e.pricing!)) : null;
   const pays = Boolean(offer && total && !free && !quote && !request);
 
@@ -91,7 +92,7 @@ export function FlowView() {
     f.go("details");
   };
 
-  const tabs = quote ? [t("tabScope"), t("tabDetails")] : free ? [t("tabTime"), t("tabDetails")] : calendar ? [t("tabDate"), t(pays ? "tabPay" : "tabDetails")] : [t("tabPackage"), t("tabPay")];
+  const tabs = quote ? [t("tabScope"), t("tabDetails")] : free ? [t("tabTime"), t("tabDetails")] : calendar ? [t("tabDate"), t(pays ? "tabPay" : "tabDetails")] : [t("tabPackage"), t(pays ? "tabPay" : "tabDetails")];
   const error = (field: string) =>
     problem?.field === field && (
       <p className="sp-error" role="alert">
@@ -261,7 +262,7 @@ export function FlowView() {
               {pays && <Icon name="lock" size={22} />}
               <span>{t(pays ? "toPay" : "toDetails")}</span>
             </button>
-            <p className="sp-fine">{pays ? t("stripe") : free ? t("freeHint") : quote ? t("quoteHint") : request ? t("requestHint") : null}</p>
+            <p className="sp-fine">{pays ? t("stripe") : free ? t("freeHint") : quote ? t("quoteHint") : request ? t(calendar ? "requestHint" : "orderHint") : null}</p>
           </div>
         </div>
       </div>
