@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { attributionFromParams, type Attribution } from "@/lib/attribution";
+import { consentFields } from "@/components/service/consent";
 import { track } from "@/lib/track";
 import type { HubPackage, HubService } from "@/lib/hub";
 import type { Locale } from "@/lib/i18n/locale";
@@ -345,6 +346,7 @@ export function BookingStudio({
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
+        ...consentFields(),
         service: service.slug,
         package: pkgKey ?? undefined,
         start: slot.start,

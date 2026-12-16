@@ -3,7 +3,8 @@ import { BrandStar, BrandWordmark } from "@/components/brand/Logo";
 import { getServiceList, spPath, type SpLocale } from "@/lib/service-pages";
 import { dirOf, spText } from "@/lib/service-text";
 import { site, socialLinks } from "@/lib/site";
-import { ConsentBanner, ConsentLink, LanguageLinks, Menu } from "./shell-live";
+import { ConsentLink, Measure } from "./measure";
+import { LanguageLinks, Menu } from "./shell-live";
 import "./service.css";
 
 /** The English pages share the German site's other pages until those exist in English. */
@@ -55,7 +56,7 @@ export async function ServiceShell({ locale, fonts, children }: { locale: SpLoca
             {socialLinks.filter((s) => s.id !== "whatsapp").map((s) => <li key={s.id}><a href={s.href} target="_blank" rel="noopener noreferrer">{{ facebook: "Facebook", tiktok: "TikTok", instagram: "Instagram", whatsapp: "" }[s.id]}</a></li>)}
           </ul></nav>
         </footer>
-        {tools.length > 0 && <ConsentBanner tracking={tracking} text={{ title: t("consentTitle"), text: t("consentText", { tools: tools.join(", ") }), yes: t("consentYes"), no: t("consentNo"), now: t("consentNow"), on: t("consentOn"), off: t("consentOff"), privacy: t("privacy") }} privacyHref={`${base}/datenschutz`} />}
+        {tools.length > 0 && <Measure tracking={tracking} text={{ title: t("consentTitle"), text: t("consentText", { tools: tools.join(", ") }), yes: t("consentYes"), no: t("consentNo"), now: t("consentNow"), on: t("consentOn"), off: t("consentOff"), privacy: t("privacy") }} privacyHref={`${base}/datenschutz`} />}
       </body>
     </html>
   );

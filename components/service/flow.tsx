@@ -2,17 +2,19 @@
 
 import dynamic from "next/dynamic";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Offer, ServicePageData, Tracking } from "@/lib/service-pages";
-import { startAds } from "./consent";
+import type { Offer, Place, ServicePageData } from "@/lib/service-pages";
+import { adStep } from "./consent";
 import { Icon } from "./icons";
 import { startVisit, track } from "./track";
 
 const FlowView = dynamic(() => import("./booking").then((m) => m.FlowView), { ssr: false, loading: () => <div className="sp-flow sp-flow-wait" /> });
 
 /** What the interactive parts need. No texts that only the server-rendered page shows. */
-export type FlowPage = Pick<ServicePageData, "slug" | "family" | "flow" | "locale" | "industry" | "version" | "name" | "groups" | "offers" | "extras" | "scope" | "booking" | "cta">;
+export type FlowPage = Pick<ServicePageData, "slug" | "family" | "flow" | "locale" | "industry" | "version" | "name" | "groups" | "offers" | "extras" | "scope" | "booking" | "cta" | "locations" | "sameBudget">;
 export type Mode = "page" | "choose" | "details" | "callback";
 type Choice = { alias: string | null; start: string | null };
+/** The offers of one path at one place. Offers without a place belong to both. */
+const shownAt = (page: FlowPage, group: string | null, place: Place | null) => page.offers.filter((o) => (!group || o.group === group || o.group === null) && (!place || !o.location || o.location === "ONLINE" || o.location === place));
 type Ctx = {
   page: FlowPage;
   preview: string;
@@ -21,6 +23,10 @@ type Ctx = {
   setChoice: (c: Partial<Choice>) => void;
   group: string | null;
   setGroup: (g: string) => void;
+  /** Studio or at the customer. Null when the service has only one place. */
+  place: Place | null;
+  setPlace: (p: Place) => void;
+  placeNotice: boolean;
   open: (o?: { alias?: string; start?: string; scope?: Record<string, string[]> }) => void;
   go: (m: Mode) => void;
   back: () => void;
@@ -38,26 +44,35 @@ export const useFlow = () => {
 const HASH: Record<Exclude<Mode, "page">, string> = { choose: "#book", details: "#details", callback: "#callback" };
 const modeOf = (hash: string): Mode => (Object.entries(HASH).find(([, h]) => h === hash)?.[0] as Mode | undefined) ?? "page";
 
-type Props = { page: FlowPage; preview: string; linkPackage: string | null; initialAlias: string | null; linkNotice: "gone" | "no_monthly" | null; tracking: Tracking; experiment: { key: string; variant: string } | null; children: ReactNode };
+type Props = { page: FlowPage; preview: string; linkPackage: string | null; initialAlias: string | null; linkNotice: "gone" | "no_monthly" | null; initialPlace: Place | null; experiment: { key: string; variant: string } | null; children: ReactNode };
 
 /**
  * The page and the choosing step share one address. Each step is an entry in the
  * browser's own history, so Back always leads to where the visitor just was, with
  * the choice, the scroll position and the focus as they left them.
  */
-export function ServiceFlow({ page, preview, linkPackage, initialAlias, linkNotice, tracking, experiment, children }: Props) {
+export function ServiceFlow({ page, preview, linkPackage, initialAlias, linkNotice, initialPlace, experiment, children }: Props) {
   const [mode, setMode] = useState<Mode>("page");
   const [choice, set] = useState<Choice>({ alias: initialAlias, start: null });
   const [scope, setScope] = useState<Record<string, string[]>>({});
   const [group, setGroupState] = useState<string | null>(page.offers.find((o) => o.alias === initialAlias)?.group ?? page.groups[0]?.key ?? null);
+  const [placeState, setPlaceState] = useState<Place | null>(initialPlace);
+  const [placeNotice, setPlaceNotice] = useState(false);
   const [opened, setOpened] = useState(false);
+  const begun = useRef(false);
   const place = useRef<{ y: number; focus: HTMLElement | null }>({ y: 0, focus: null });
   const modeRef = useRef<Mode>("page");
+
+  const live = useRef<{ package: string | null; location: string | null }>({ package: null, location: null });
+  live.current = { package: choice.alias, location: page.offers.find((o) => o.alias === choice.alias)?.location ?? placeState };
 
   const show = useCallback((m: Mode) => {
     if (modeRef.current === m) return;
     modeRef.current = m;
-    if (m !== "page") setOpened(true);
+    if (m !== "page") {
+      setOpened(true);
+      if (!begun.current) { begun.current = true; adStep("booking_started", live.current); }
+    }
     setMode(m);
     document.documentElement.dataset.spMode = m;
     requestAnimationFrame(() => {
@@ -68,15 +83,15 @@ export function ServiceFlow({ page, preview, linkPackage, initialAlias, linkNoti
 
   useEffect(() => {
     startVisit({ slug: page.slug, locale: page.locale, industry: page.industry, linkPackage, version: page.version, preview, experiment });
-    if (!preview) startAds(tracking);
     show(modeOf(location.hash));
+    document.documentElement.dataset.spMode = modeRef.current; // also after the page brought new prices
     const pop = () => { const m = modeOf(location.hash); if (m !== document.documentElement.dataset.spMode) show(m); };
     addEventListener("popstate", pop);
     return () => {
       removeEventListener("popstate", pop);
       delete document.documentElement.dataset.spMode;
     };
-  }, [page, preview, linkPackage, experiment, tracking, show]);
+  }, [page, preview, linkPackage, experiment, show]);
 
   const go = useCallback(
     (m: Mode) => {
@@ -90,24 +105,37 @@ export function ServiceFlow({ page, preview, linkPackage, initialAlias, linkNoti
     () => ({
       page, preview, mode, choice, scope, setScope, group, linkNotice, go,
       back: () => history.back(),
-      setChoice: (c) => set((x) => ({ ...x, ...c })),
+      setChoice: (c) => { if (c.start) setPlaceNotice(false); set((x) => ({ ...x, ...c })); },
       setGroup: (g) => {
         setGroupState(g);
-        set((x) => (page.offers.find((o) => o.alias === x.alias)?.group === g ? x : { alias: page.offers.find((o) => o.group === g)?.alias ?? null, start: null }));
+        set((x) => (page.offers.find((o) => o.alias === x.alias)?.group === g ? x : { alias: shownAt(page, g, placeState)[0]?.alias ?? null, start: null }));
+      },
+      place: placeState, placeNotice,
+      setPlace: (p) => {
+        if (p === placeState) return;
+        setPlaceState(p);
+        const now = page.offers.find((o) => o.alias === choice.alias);
+        const there = shownAt(page, page.groups.length ? group : null, p);
+        // The same scope at the other place, otherwise its first offer. Price and times are never carried over.
+        const next = there.find((o) => o.scope && o.scope === now?.scope) ?? there.find((o) => o.location === p) ?? null;
+        setPlaceNotice(Boolean(choice.start));
+        set({ alias: next?.alias ?? null, start: null });
+        if (next) track("package_selected", { packageAlias: next.alias, location: p });
       },
       open: (o) => {
         place.current = { y: scrollY, focus: document.activeElement as HTMLElement | null };
         if (o?.alias) {
           const offer = page.offers.find((x) => x.alias === o.alias);
           if (offer?.group) setGroupState(offer.group);
+          if (offer?.location && page.locations.includes(offer.location)) setPlaceState(offer.location);
           set((x) => ({ alias: o.alias!, start: o.start ?? (x.alias === o.alias ? x.start : null) }));
-          track("package_selected", { packageAlias: o.alias });
+          track("package_selected", { packageAlias: o.alias, location: offer?.location });
         }
         if (o?.scope) setScope(o.scope);
         go(o?.start ? "details" : "choose");
       },
     }),
-    [page, preview, mode, choice, scope, group, linkNotice, go],
+    [page, preview, mode, choice, scope, group, linkNotice, go, placeState, placeNotice],
   );
 
   return (
@@ -160,6 +188,29 @@ export function GroupSwitch({ label, name = "sp-group" }: { label: string; name?
       ))}
     </fieldset>
   );
+}
+
+/** Studio or at the customer: the first decision, above every price. Only where both really have offers. */
+export function PlaceSwitch({ legend, labels, name = "sp-place", quiet }: { legend: string; labels: Record<string, string>; name?: string; quiet?: boolean }) {
+  const { page, place, setPlace } = useFlow();
+  if (page.locations.length < 2) return null;
+  return (
+    <fieldset className="sp-switch sp-place" data-testid={name}>
+      <legend className={quiet ? "sr" : "sp-place-q"}>{legend}</legend>
+      {page.locations.map((p) => (
+        <label key={p}>
+          <input type="radio" name={name} checked={place === p} onChange={() => setPlace(p)} />
+          <span>{labels[p]}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** Both places are in the page; only the chosen one is shown. */
+export function PlaceOnly({ when, children }: { when: string | null; children: ReactNode }) {
+  const { place } = useFlow();
+  return <div hidden={when !== null && place !== null && when !== place}>{children}</div>;
 }
 
 /** Shows what belongs to the chosen path and hides the rest (both are in the page for search engines). */
@@ -219,4 +270,4 @@ export function OfferSeen({ children, className, id }: { children: ReactNode; cl
   );
 }
 
-export const offersFor = (page: FlowPage, group: string | null): Offer[] => (group ? page.offers.filter((o) => o.group === group || o.group === null) : page.offers);
+export const offersFor = (page: FlowPage, group: string | null, place: Place | null): Offer[] => shownAt(page, group, place);

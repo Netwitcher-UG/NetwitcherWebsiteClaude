@@ -1,9 +1,9 @@
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { BrandStar, BrandWordmark } from "@/components/brand/Logo";
 import type { ServicePageData, SpLocale } from "@/lib/service-pages";
 import { rate } from "@/lib/service-text";
-import { GroupOnly, GroupSwitch } from "./flow";
+import { GroupOnly, GroupSwitch, PlaceOnly } from "./flow";
 import { Icon, Play } from "./icons";
 import { AutomationDemo, BeforeAfter, BudgetDemo, DeviceDemo, SessionDemo, ShotsDemo, WeekDemo } from "./demos-live";
 
@@ -19,11 +19,11 @@ export function Demo({ page }: { page: ServicePageData }) {
   const L = sayIn(page.locale);
   const posters = page.gallery.filter((g) => g.kind === "video" && g.poster);
   switch (page.demo) {
-    case "session": return <SessionDemo locale={page.locale} offers={page.offers.filter((o) => o.count).map((o) => ({ alias: o.alias, name: o.name, count: o.count! }))} />;
+    case "session": return perPlace(page, (offers) => <SessionDemo locale={page.locale} offers={offers.filter((o) => o.count).map((o) => ({ alias: o.alias, name: o.name, count: o.count! }))} />);
     case "shots": return <ShotsDemo locale={page.locale} />;
     case "before_after": return <BeforeAfter locale={page.locale} src={page.hero?.image ?? posters[0]?.poster ?? ""} />;
     case "week_plan": return <WeekDemo locale={page.locale} posters={posters.map((p) => ({ src: p.poster!, alt: p.alt }))} />;
-    case "budget": return <BudgetDemo locale={page.locale} offers={page.offers.filter((o) => o.pricing && o.monthly).map((o) => ({ alias: o.alias, name: o.name, net: Number(o.pricing!.net), tax: Number(o.pricing!.tax), rate: rate(o.pricing!.taxRatePercent), currency: o.pricing!.currency }))} />;
+    case "budget": return perPlace(page, (offers) => <BudgetDemo locale={page.locale} offers={offers.filter((o) => o.pricing && o.monthly).map((o) => ({ alias: o.alias, name: o.name, net: Number(o.pricing!.net), tax: Number(o.pricing!.tax), rate: rate(o.pricing!.taxRatePercent), currency: o.pricing!.currency }))} />);
     case "web_project": return page.hero ? <DeviceDemo locale={page.locale} src={page.hero.image} alt={page.hero.alt} /> : null;
     case "automation": return <AutomationDemo locale={page.locale} />;
     case "episode": return <Episode page={page} L={L} />;
@@ -36,6 +36,10 @@ export function Demo({ page }: { page: ServicePageData }) {
     default: return null;
   }
 }
+
+/** A demonstration speaks about the packages of the chosen place, not about both lists at once. */
+const perPlace = (page: ServicePageData, show: (offers: ServicePageData["offers"]) => ReactNode) =>
+  page.locations.length < 2 ? show(page.offers) : <>{page.locations.map((p) => <Fragment key={p}><PlaceOnly when={p}>{show(page.offers.filter((o) => o.location === p))}</PlaceOnly></Fragment>)}</>;
 
 function Episode({ page, L }: { page: ServicePageData; L: Say }) {
   const clips = page.offers.find((o) => o.highlighted && o.count)?.count ?? 0;

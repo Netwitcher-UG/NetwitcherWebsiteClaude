@@ -2,10 +2,14 @@ import type { Metadata } from "next";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
+import { SiteConsent } from "@/components/SiteConsent";
 import { site } from "@/lib/site";
 import { ar as t } from "@/lib/i18n/dictionary";
 import { cairo, tajawal } from "@/lib/i18n/fonts";
 import "../globals.css";
+
+// The measurement settings come from the Hub: static pages have to notice a change there, also when it was unreachable during the build.
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -92,6 +96,7 @@ export default function ArabicRootLayout({
         <Header locale="ar" />
         <main id="main">{children}</main>
         <Footer locale="ar" />
+        <SiteConsent locale="ar" />
         <WhatsAppButton locale="ar" />
       </body>
     </html>

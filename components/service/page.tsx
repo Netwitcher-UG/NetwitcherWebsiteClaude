@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { getServiceList, getServicePage, spPath, spPrefix, SLUG, type Offer, type ServicePageData, type SpLocale } from "@/lib/service-pages";
-import { isCalendar, isQuote, offerLine, price, rate, spText, type T } from "@/lib/service-text";
+import { getServiceList, getServicePage, spPath, spPrefix, SLUG, type Offer, type Place, type ServicePageData, type SpLocale } from "@/lib/service-pages";
+import { dateLong, duration, isCalendar, isQuote, offerLine, price, rate, spText, type T } from "@/lib/service-text";
 import { site, whatsappHref } from "@/lib/site";
 import { Demo } from "./demos";
-import { GroupCta, GroupOnly, GroupSwitch, OfferSeen, OpenButton, ServiceFlow, StickyCta, type FlowPage } from "./flow";
+import { GroupCta, GroupOnly, GroupSwitch, OfferSeen, OpenButton, PlaceOnly, PlaceSwitch, ServiceFlow, StickyCta, type FlowPage } from "./flow";
 import { Icon, Pin } from "./icons";
 import { Gallery, HeroMedia, NextTimes, WhatsAppButton } from "./media";
 
@@ -13,6 +13,8 @@ type Search = Record<string, string | string[] | undefined>;
 export type PageProps = { params: Promise<{ service: string }>; searchParams: Promise<Search> };
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+const ALIAS = /^[a-z0-9-]{1,60}$/;
+const PLACE: Record<string, Place> = { studio: "STUDIO", onsite: "CUSTOMER_SITE" };
 const INDUSTRY = /^[a-z]{2,20}$/;
 
 async function load(locale: SpLocale, props: PageProps) {
@@ -24,8 +26,11 @@ async function load(locale: SpLocale, props: PageProps) {
   const list = await getServiceList();
   if (!preview && list && !list.pages.some((p) => p.slug === slug && p.locales.includes(locale))) return null;
   const industry = INDUSTRY.test(one(sp.industry)) ? one(sp.industry) : "";
-  const page = await getServicePage(slug, locale, industry, preview);
-  return page ? { page, sp, preview, tracking: list?.tracking ?? { meta: null, tiktok: null, ga4: null } } : null;
+  let page = await getServicePage(slug, locale, industry, preview);
+  // A dated campaign offer is only there for whoever asks for it by name.
+  const wanted = one(sp.package);
+  if (page && ALIAS.test(wanted) && !page.offers.some((o) => o.alias === wanted)) page = (await getServicePage(slug, locale, industry, preview, wanted)) ?? page;
+  return page ? { page, sp, preview } : null;
 }
 
 export async function serviceMetadata(locale: SpLocale, props: PageProps): Promise<Metadata> {
@@ -47,7 +52,9 @@ export async function serviceMetadata(locale: SpLocale, props: PageProps): Promi
 function firstOffer(page: ServicePageData, sp: Search): { offer: Offer | undefined; alias: string | null; linked: string | null; notice: "gone" | "no_monthly" | null } {
   const wanted = one(sp.package);
   const monthly = one(sp.billing) === "monthly";
-  const pool = monthly && page.offers.some((o) => o.monthly) ? page.offers.filter((o) => o.monthly) : page.offers;
+  const at = PLACE[one(sp.location)];
+  const there = at && page.locations.includes(at) ? page.offers.filter((o) => o.location === at) : page.offers.filter((o) => page.locations.length < 2 || o.location === page.locations[0] || !page.locations.includes(o.location ?? "ONLINE"));
+  const pool = monthly && there.some((o) => o.monthly) ? there.filter((o) => o.monthly) : there.length ? there : page.offers;
   const byPrice = [...pool].filter((o) => o.pricing).sort((a, b) => Number(a.pricing!.net) - Number(b.pricing!.net));
   const cheapest = (page.groups.length ? pool[0] : byPrice[0]) ?? pool[0];
   const found = page.offers.find((o) => o.alias === wanted);
@@ -55,6 +62,8 @@ function firstOffer(page: ServicePageData, sp: Search): { offer: Offer | undefin
   if (wanted && /^[a-z0-9-]{1,60}$/.test(wanted) && page.flow !== "FREE_CONSULTATION") return { offer: cheapest, alias: null, linked: wanted, notice: "gone" };
   return { offer: cheapest, alias: cheapest?.alias ?? null, linked: null, notice: monthly && !page.offers.some((o) => o.monthly) ? "no_monthly" : null };
 }
+
+const cheapestOf = (list: Offer[]) => [...list].filter((o) => o.pricing).sort((a, b) => Number(a.pricing!.net) - Number(b.pricing!.net))[0] ?? list[0];
 
 function pickExperiment(page: ServicePageData) {
   const e = page.experiments[0];
@@ -65,7 +74,7 @@ function pickExperiment(page: ServicePageData) {
 export async function ServicePage({ locale, ...props }: PageProps & { locale: SpLocale }) {
   const r = await load(locale, props);
   if (!r) notFound();
-  const { page, sp, preview, tracking } = r;
+  const { page, sp, preview } = r;
   const t = spText(locale);
   const { offer, alias, linked, notice } = firstOffer(page, sp);
   const test = pickExperiment(page);
@@ -73,7 +82,10 @@ export async function ServicePage({ locale, ...props }: PageProps & { locale: Sp
   const consult = page.family === "E";
   // The review of a running campaign is a conversation, so this one button leads to the calendar of the consultation.
   const reviewHref = page.slug === "paid-ads" ? `${spPath(locale, "beratung")}?from=${page.slug}` : null;
-  const flowPage: FlowPage = { slug: page.slug, family: page.family, flow: page.flow, locale, industry: page.industry, version: page.version, name: page.name, groups: page.groups, offers: page.offers, extras: page.extras, scope: page.scope, booking: page.booking, cta: page.cta };
+  const flowPage: FlowPage = { slug: page.slug, family: page.family, flow: page.flow, locale, industry: page.industry, version: page.version, name: page.name, groups: page.groups, offers: page.offers, extras: page.extras, scope: page.scope, booking: page.booking, cta: page.cta, locations: page.locations, sameBudget: page.sameBudget };
+  const initialPlace: Place | null = page.locations.length > 1 ? (offer?.location && page.locations.includes(offer.location) ? offer.location : page.locations[0]) : null;
+  const places = { STUDIO: t("placeSTUDIO"), CUSTOMER_SITE: t("placeCUSTOMER_SITE") };
+  const ended = notice === "gone" ? page.endedOffer : null;
   const cta = reviewHref ? <a className="sp-cta" href={reviewHref}><span>{page.cta}</span><Icon name="chevron" size={22} className="sp-fwd" /></a> : page.groups.length ? <GroupCta /> : <OpenButton>{page.cta}</OpenButton>;
   const demo = page.demo !== "none" && page.demo !== "agenda" ? <Demo page={page} /> : null;
   const leadDemo = !page.hero && Boolean(demo);
@@ -116,7 +128,7 @@ export async function ServicePage({ locale, ...props }: PageProps & { locale: Sp
   const agendaFirst = consult && test?.variant.agendaFirst;
 
   return (
-    <ServiceFlow page={flowPage} preview={preview} linkPackage={linked} initialAlias={alias} linkNotice={notice} tracking={tracking} experiment={test ? { key: test.key, variant: test.variant.key } : null}>
+    <ServiceFlow page={flowPage} preview={preview} linkPackage={linked} initialAlias={alias} linkNotice={ended ? null : notice} initialPlace={initialPlace} experiment={test ? { key: test.key, variant: test.variant.key } : null}>
       <article className="sp-page" data-family={page.family}>
         <header className="sp-hero" data-lead={page.hero ? "photo" : "demo"}>
           <div className="sp-intro">
@@ -126,12 +138,21 @@ export async function ServicePage({ locale, ...props }: PageProps & { locale: Sp
           </div>
           {page.hero && <div className="sp-hero-media"><HeroMedia hero={page.hero} locale={locale} /></div>}
           <div className="sp-action" data-sp-hero-action>
+            {!consult && <PlaceSwitch legend={t("place")} labels={places} name="sp-hero-place" />}
             {page.groups.length > 0 && <GroupSwitch label={page.name} />}
-            {notice && <p className="sp-notice">{t(notice === "gone" ? "linkGone" : "noMonthly")}</p>}
-            {consult ? (agendaFirst ? steps : null) : page.groups.length > 0 ? page.groups.map((g) => {
-              const o = offer?.group === g.key ? offer : page.offers.find((x) => x.group === g.key);
-              return o ? <GroupOnly key={g.key} when={g.key}><Summary o={o} page={page} t={t} many={page.offers.filter((x) => x.group === g.key).length > 1 && linked !== o.alias} /></GroupOnly> : null;
-            }) : offer && <Summary o={offer} page={page} t={t} many={page.offers.length > 1 && linked !== offer.alias} />}
+            {ended ? <p className="sp-notice">{t("campaignEnded", { label: ended.label })}</p> : notice && <p className="sp-notice">{t(notice === "gone" ? "linkGone" : "noMonthly")}</p>}
+            {consult ? (agendaFirst ? steps : null) : (page.locations.length > 1 ? page.locations : [null]).map((p) => {
+              const here = page.offers.filter((x) => !p || x.location === p);
+              return (
+                <PlaceOnly key={p ?? "all"} when={p}>
+                  {(page.groups.length > 0 ? page.groups.map((g) => g.key) : [null]).map((g) => {
+                    const list = here.filter((x) => g === null || x.group === g);
+                    const o = offer && list.includes(offer) ? offer : g === null ? cheapestOf(list) : list[0];
+                    return o ? <GroupOnly key={g ?? "all"} when={g}><Summary o={o} page={page} t={t} many={list.length > 1 && linked !== o.alias} /></GroupOnly> : null;
+                  })}
+                </PlaceOnly>
+              );
+            })}
             {consult && <NextTimes locale={locale} />}
             {cta}
             {reviewHref && <a className="sp-link sp-center" href="#offers">{t("offersTitle")}</a>}
@@ -179,7 +200,8 @@ function Summary({ o, page, t, many }: { o: Offer; page: ServicePageData; t: T; 
   return (
     <div className="sp-summary">
       <p className="sp-summary-t">{o.summary || o.name}</p>
-      {offerLine(o, page.booking?.locationType, page.locale) && <p className="sp-summary-s">{offerLine(o, page.booking?.locationType, page.locale)}</p>}
+      {offerLine(o, o.location ?? undefined, page.locale) && <p className="sp-summary-s">{offerLine(o, o.location ?? undefined, page.locale)}</p>}
+      {o.campaign?.endsAt && <p className="sp-summary-s">{t("campaignUntil", { date: dateLong(new Date(Date.parse(o.campaign.endsAt) - 1000).toISOString(), page.locale) })}</p>}
       <Price o={o} t={t} locale={page.locale} label={many || o.priceMode === "FROM" ? t("from") : t("price")} />
     </div>
   );
@@ -197,6 +219,7 @@ function Offers({ page, t }: { page: ServicePageData; t: T }) {
       {o.highlighted && <span className="sp-top">{t("recommended")}</span>}
       <h3>{o.name}</h3>
       <p>{o.summary}</p>
+      {o.location && page.locations.length > 0 && o.location !== "ONLINE" && <p className="sp-where">{offerLine({ ...o, flow: "BOOK_AND_PAY" }, o.location, page.locale) || t(`place${o.location}`)}</p>}
       <Price o={o} t={t} locale={page.locale} />
       <OpenButton alias={o.alias} className={o.highlighted ? "sp-cta" : "sp-second"} arrow={false}>{t(isQuote(o) && !isCalendar(o) ? "chooseQuote" : "choose")}</OpenButton>
       <ul className="sp-ticks">{o.deliverables.map((d) => <li key={d}><Icon name="check" size={19} />{d}</li>)}</ul>
@@ -207,10 +230,38 @@ function Offers({ page, t }: { page: ServicePageData; t: T }) {
     <OfferSeen className="sp-section" id="offers">
       <h2 className="sp-h2">{t("offersTitle")}</h2>
       {page.offers.every((o) => o.priceMode !== "FIXED") && <p className="sp-sub">{t("offersQuote")}</p>}
-      {page.groups.length > 0 ? <><GroupSwitch label={t("offersTitle")} name="sp-offers-group" />{page.groups.map((g) => { const list = page.offers.filter((o) => o.group === g.key); return <GroupOnly key={g.key} when={g.key}><ul className="sp-cards" data-n={list.length}>{list.map(card)}</ul></GroupOnly>; })}</> : <ul className="sp-cards" data-n={page.offers.length}>{page.offers.map(card)}</ul>}
+      <PlaceSwitch legend={t("place")} labels={{ STUDIO: t("placeSTUDIO"), CUSTOMER_SITE: t("placeCUSTOMER_SITE") }} name="sp-offers-place" />
+      {page.groups.length > 0 && <GroupSwitch label={t("offersTitle")} name="sp-offers-group" />}
+      {(page.locations.length > 1 ? page.locations : [null]).map((p) => (
+        <PlaceOnly key={p ?? "all"} when={p}>
+          {(page.groups.length > 0 ? page.groups.map((g) => g.key) : [null]).map((g) => {
+            const list = page.offers.filter((o) => (g === null || o.group === g) && (!p || o.location === p || !page.locations.includes(o.location ?? "ONLINE")));
+            return <GroupOnly key={g ?? "all"} when={g}><ul className="sp-cards" data-n={list.length}>{list.map(card)}</ul></GroupOnly>;
+          })}
+        </PlaceOnly>
+      ))}
+      {page.sameBudget.length > 0 && <SameBudgetTable page={page} t={t} />}
       <Unsure page={page} t={t} />
       {onRequest.length > 0 && <p className="sp-extras"><b>{t("extrasRequest")}:</b> {onRequest.map((e) => e.name).join(page.locale === "ar" ? "، " : ", ")}</p>}
     </OfferSeen>
+  );
+}
+
+/** Two published offers with exactly the same price. Nothing here is worked out by the page. */
+function SameBudgetTable({ page, t }: { page: ServicePageData; t: T }) {
+  const cell = (alias: string) => {
+    const o = page.offers.find((x) => x.alias === alias);
+    return o ? <td><b>{o.count ? t("pieces", { n: o.count }) : o.name}</b>{o.durationMinutes ? <small>{duration(o.durationMinutes, page.locale)}</small> : null}</td> : <td />;
+  };
+  return (
+    <div className="sp-budget" data-testid="same-budget">
+      <h3 className="sp-h3">{t("budgetTitle")}</h3>
+      <p>{t("budgetText")}</p>
+      <table>
+        <thead><tr><th scope="col">{t("price")}</th><th scope="col">{t("placeSTUDIO")}</th><th scope="col">{t("placeCUSTOMER_SITE")}</th></tr></thead>
+        <tbody>{page.sameBudget.map((x) => <tr key={x.studio + x.onSite}><th scope="row"><bdi dir="ltr">{price(x.net, "EUR", page.locale)}</bdi> <small>{t("net")}</small></th>{cell(x.studio)}{cell(x.onSite)}</tr>)}</tbody>
+      </table>
+    </div>
   );
 }
 

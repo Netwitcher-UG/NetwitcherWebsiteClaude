@@ -1,10 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { cloneElement, useId, useMemo, useRef, useState, type FormEvent, type ReactElement, type RefObject } from "react";
 import { spPrefix, type Offer } from "@/lib/service-pages";
 import { dayLong, isCalendar, price, spText, timeOf, type TextKey } from "@/lib/service-text";
 import { TotalBox, type Total } from "./booking";
-import { adCheckoutStarted, consentFields } from "./consent";
+import { adCheckoutStarted, adConversion, consentFields } from "./consent";
 import { useFlow } from "./flow";
 import { Icon } from "./icons";
 import { newKey, track, visitFields } from "./track";
@@ -13,7 +14,7 @@ type Form = { name: string; email: string; phone: string; company: string; addre
 // Kept while the visitor moves between the steps; gone with the tab.
 let draft: Form = { name: "", email: "", phone: "", company: "", address: "", note: "", business: true, legal: false, phoneCall: true, trap: "" };
 
-type Answer = { ok: boolean; error?: string; fields?: string[]; token?: string | null; status?: string; url?: string; test?: boolean };
+type Answer = { ok: boolean; error?: string; fields?: string[]; token?: string | null; status?: string; url?: string; test?: boolean; conversion?: { kind: string; id: string } | null };
 const PHONE = /^[+0-9 ()/.-]{6,40}$/;
 const FAILED: Record<string, TextKey> = { price_changed: "ePrice", payments_unavailable: "ePayments", rate_limited: "eLimit" };
 const FIELD: Record<string, TextKey> = { name: "eName", email: "eEmail", phone: "ePhone", address: "eAddress", legal: "eLegal" };
@@ -23,7 +24,7 @@ async function send(path: string, body: unknown): Promise<Answer> {
   return (await r.json()) as Answer;
 }
 
-type Props = { kind: "details" | "callback"; offer: Offer; extras: { id: string; name: string }[]; total: Total | null; kindOfSale: "pay" | "free" | "quote" | "request"; heading: RefObject<HTMLHeadingElement | null>; onSlotTaken: () => void };
+type Props = { kind: "details" | "callback"; offer: Offer; extras: { id: string; name: string }[]; total: Total | null; kindOfSale: "pay" | "free" | "quote" | "request"; heading: RefObject<HTMLHeadingElement | null>; onSlotTaken: (why: "timeGone" | "placeMoved") => void };
 
 export function Details({ kind, offer, extras, total, kindOfSale, heading, onSlotTaken }: Props) {
   const { page, choice, preview, scope, back } = useFlow();
@@ -33,10 +34,11 @@ export function Details({ kind, offer, extras, total, kindOfSale, heading, onSlo
   const [pays, free, quote] = [kindOfSale === "pay", kindOfSale === "free", kindOfSale === "quote"];
   const calendar = isCalendar(offer);
   const start = calendar ? choice.start : null;
-  const onSite = !callback && calendar && page.booking?.locationType === "CUSTOMER_SITE";
+  const onSite = !callback && calendar && offer.location === "CUSTOMER_SITE";
   const canPhone = !callback && free && Boolean(page.booking?.allowPhone);
   const [v, setV] = useState<Form>(draft);
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
+  const router = useRouter();
   const [state, setState] = useState<"idle" | "sending" | "done" | "test">("idle");
   const [message, setMessage] = useState<string | null>(null);
   const key = useRef("");
@@ -87,10 +89,12 @@ export function Details({ kind, offer, extras, total, kindOfSale, heading, onSlo
       const r = callback
         ? await send(`callback/${page.slug}`, base)
         : calendar
-          ? await send(`book/${page.slug}`, { ...base, start, extras: ids, expectedGross, meetingType: canPhone ? (v.phoneCall ? "PHONE" : "MEET") : undefined })
+          ? await send(`book/${page.slug}`, { ...base, start, extras: ids, expectedGross, location: offer.location ?? undefined, meetingType: canPhone ? (v.phoneCall ? "PHONE" : "MEET") : undefined })
           : await send(`order/${page.slug}`, { ...base, extras: ids, expectedGross, idempotencyKey: key.current, scope: quote && Object.keys(scope).length ? scope : undefined });
       if (!r.ok) {
-        if (r.error === "slot_taken") return onSlotTaken();
+        if (r.error === "slot_taken") return onSlotTaken("timeGone");
+        // The message speaks about the new price, so the page has to show it. What was typed and chosen stays.
+        if (r.error === "price_changed") { router.refresh(); key.current = ""; setMessage(t("ePrice")); return setState("idle"); }
         const bad = (r.fields ?? []).map((x) => x.replace("customer.", "")).filter((x) => x in FIELD);
         if (bad.length) {
           setErrors(Object.fromEntries(bad.map((x) => [x, t(FIELD[x])])));
@@ -111,6 +115,8 @@ export function Details({ kind, offer, extras, total, kindOfSale, heading, onSlo
           return location.assign(pay.url);
         }
       }
+      // Stored by the Hub at this point; the personal page behind it carries no measurement.
+      adConversion(r.conversion);
       // Free, on request, or saved while the payment page did not open: the personal page takes over.
       location.assign(personal);
     } catch {
@@ -203,6 +209,7 @@ export function Details({ kind, offer, extras, total, kindOfSale, heading, onSlo
             <p>
               <b>{free ? offer.name : offer.summary || offer.name}</b>
             </p>
+            {offer.location && offer.location !== "ONLINE" && <p>{t(`place${offer.location}`)}</p>}
             {start && (
               <p>
                 {dayLong(start, locale)}
