@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { spPath, type Pricing, type SpLocale, type Tracking } from "@/lib/service-pages";
+import { spPath, type Pricing, type SpLocale } from "@/lib/service-pages";
 import { dateLong, dayLong, price, rate, spText, timeOf, type TextKey } from "@/lib/service-text";
 import { site, whatsappHref } from "@/lib/site";
-import { adConversion, startAds } from "./consent";
 import { Field } from "./details";
 import { Icon } from "./icons";
 import { SlotPicker, type SlotAnswer } from "./slots";
@@ -17,7 +16,7 @@ type Order = {
   subscription: { status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; credits: { unit: string; total: number; left: number }[] } | null; conversion: Conversion; shoot: { alias: string } | null;
 };
 type Answer = { ok: boolean; error?: string; url?: string; startsAt?: string; file?: unknown };
-type Props = { token: string; locale: SpLocale; tracking: Tracking };
+type Props = { token: string; locale: SpLocale };
 
 const ERR: Record<string, TextKey> = { slot_taken: "timeGone", price_changed: "ePrice", payments_unavailable: "ePayments", rate_limited: "eLimit", too_late: "tooLate", file_rejected: "fileBad" };
 
@@ -29,8 +28,8 @@ async function post(path: string, body: unknown): Promise<Answer> {
   }
 }
 
-/** Loads a personal page. After a payment it asks again for a while, because only Stripe's message to the Hub counts, not this address. */
-function useRecord<R extends { conversion: Conversion }>(kind: "booking" | "order", { token, locale, tracking }: Props, settled: (r: R) => boolean) {
+/** No advertising measurement here: the Hub reports what it stored, with the visitor's yes. Loads a personal page. After a payment it asks again for a while, because only Stripe's message to the Hub counts, not this address. */
+function useRecord<R extends { conversion: Conversion }>(kind: "booking" | "order", { token, locale }: Props, settled: (r: R) => boolean) {
   const [record, setRecord] = useState<R | "missing" | "failed" | null>(null);
   const [returned, setReturned] = useState(false);
   const done = useRef(settled);
@@ -57,7 +56,6 @@ function useRecord<R extends { conversion: Conversion }>(kind: "booking" | "orde
       if (stop) return;
       if (r && done.current(r)) {
         setReturned(false);
-        if (r.conversion) { startAds(tracking); adConversion(r.conversion); }
         return;
       }
       if (back && n < 40) timer = setTimeout(() => void run(n + 1), n < 10 ? 1500 : 5000);
@@ -65,7 +63,7 @@ function useRecord<R extends { conversion: Conversion }>(kind: "booking" | "orde
     };
     void run(0);
     return () => { stop = true; clearTimeout(timer); };
-  }, [load, tracking]);
+  }, [load]);
   return { record, returned, load };
 }
 

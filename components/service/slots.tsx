@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { dayKey, dayLong, monthName, timeOf, weekdayShort, type T } from "@/lib/service-text";
+import { BERLIN, dayKey, dayLong, duration, monthName, timeOf, weekdayShort, zoneName, type T } from "@/lib/service-text";
 import type { SpLocale } from "@/lib/service-pages";
 import { Icon } from "./icons";
 
@@ -12,6 +12,8 @@ const PARTS = [["morning", 0, 12], ["afternoon", 12, 17], ["evening", 17, 24]] a
 const WEEK = [0, 1, 2, 3, 4, 5, 6];
 const monthStart = (key: string) => `${key.slice(0, 7)}-01`;
 const shift = (month: string, n: number) => { const d = new Date(`${month}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
+const plusDays = (key: string, n: number) => { const d = new Date(`${key}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const ZONES = ["Europe/London", "Europe/Istanbul", "Asia/Damascus", "Asia/Riyadh", "Asia/Dubai", "Africa/Cairo", "America/New_York"];
 const monthEnd = (month: string) => { const d = new Date(`${shift(month, 1)}T12:00:00Z`); d.setUTCDate(0); return d.toISOString().slice(0, 10); };
 
 /**
@@ -19,10 +21,14 @@ const monthEnd = (month: string) => { const d = new Date(`${shift(month, 1)}T12:
  * arrow keys, screen readers and touch work as everywhere else. A slow answer for
  * an earlier choice is thrown away, and no time is ever picked for the visitor.
  */
-export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, onMode, onEmpty, onLoaded, notice }: {
+export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, onMode, onEmpty, onLoaded, notice, minutes }: {
   load: (from: string, to: string, signal: AbortSignal) => Promise<SlotAnswer>; loadKey: string; value: string | null; onChange: (start: string | null, dropped?: boolean) => void; locale: SpLocale; t: T; title: string;
-  onMode?: (mode: "INSTANT" | "REQUEST") => void; onEmpty?: () => void; onLoaded?: () => void; notice?: string | null;
+  onMode?: (mode: "INSTANT" | "REQUEST") => void; onEmpty?: () => void; onLoaded?: () => void; notice?: string | null; /** Length of the chosen offer, shown with the times. */ minutes?: number | null;
 }) {
+  // Appointments happen in Berlin, so that is where the clock starts. The change is only for reading.
+  const [zone, setZone] = useState(BERLIN);
+  const [own, setOwn] = useState(BERLIN);
+  useEffect(() => { try { setOwn(Intl.DateTimeFormat().resolvedOptions().timeZone || BERLIN); } catch { /* stays in Berlin */ } }, []);
   const today = dayKey(new Date().toISOString());
   const [month, setMonth] = useState(monthStart(value ? dayKey(value) : today));
   const [answer, setAnswer] = useState<{ month: string; slots: Slot[]; alternatives: Slot[] } | null>(null);
@@ -38,18 +44,21 @@ export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, o
   useEffect(() => {
     const abort = new AbortController();
     setState("loading");
-    const from = month < today ? today : month;
-    live.current.load(from, monthEnd(month), abort.signal).then((r) => {
+    // Elsewhere a Berlin evening can already be the next day: one day more on both sides.
+    const wide = zone === BERLIN ? 0 : 1;
+    const start = plusDays(month, -wide);
+    const from = start < today ? today : start;
+    live.current.load(from, plusDays(monthEnd(month), wide), abort.signal).then((r) => {
       if (abort.signal.aborted) return;
       if (!r.ok) return setState("failed");
-      const slots = r.slots ?? [];
+      const slots = (r.slots ?? []).filter((s) => zone === BERLIN || dayKey(s.start, zone).slice(0, 7) === month.slice(0, 7));
       const alternatives = r.alternatives ?? [];
       live.current.onMode?.(r.mode ?? "INSTANT");
       // The opening view never starts on a full month: go to the first one with a free day and say so.
       if (first.current && !slots.length && alternatives.length) {
         first.current = false;
         setJumped(true);
-        return setMonth(monthStart(dayKey(alternatives[0].start)));
+        return setMonth(monthStart(dayKey(alternatives[0].start, zone)));
       }
       first.current = false;
       if (!slots.length) live.current.onEmpty?.();
@@ -57,18 +66,23 @@ export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, o
       setState("ready");
       live.current.onLoaded?.();
       const chosen = live.current.value;
-      if (chosen && dayKey(chosen).slice(0, 7) === month.slice(0, 7) && !slots.some((s) => s.start === chosen)) live.current.onChange(null, true);
+      if (chosen && dayKey(chosen, zone).slice(0, 7) === month.slice(0, 7) && !slots.some((s) => s.start === chosen)) live.current.onChange(null, true);
       // The first free day opens so times are visible at once; picking the time stays with the visitor.
-      setDay((d) => (d && slots.some((s) => dayKey(s.start) === d) ? d : slots[0] ? dayKey(slots[0].start) : null));
+      setDay((d) => {
+        const keep = chosen ? dayKey(chosen, zone) : d;
+        return keep && slots.some((s) => dayKey(s.start, zone) === keep) ? keep : slots[0] ? dayKey(slots[0].start, zone) : null;
+      });
     }, () => { if (!abort.signal.aborted) setState("failed"); });
     return () => abort.abort();
-  }, [month, loadKey, round, today]);
+  }, [month, loadKey, round, today, zone]);
 
   const days = useMemo(() => {
     const m = new Map<string, Slot[]>();
-    for (const s of answer?.slots ?? []) m.set(dayKey(s.start), [...(m.get(dayKey(s.start)) ?? []), s]);
+    for (const s of answer?.slots ?? []) m.set(dayKey(s.start, zone), [...(m.get(dayKey(s.start, zone)) ?? []), s]);
     return m;
-  }, [answer]);
+  }, [answer, zone]);
+  // The first time of each of the next three free days, one tap away.
+  const soon = useMemo(() => [...days.values()].slice(0, 3).map((l) => l[0]), [days]);
   const times = day ? (days.get(day) ?? []) : [];
   // The whole month as on a wall calendar, Monday first. Days without a free time stay visible but cannot be chosen.
   const grid = useMemo(() => {
@@ -77,12 +91,24 @@ export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, o
     return [...Array.from({ length: lead }, () => null), ...Array.from({ length: count }, (_, i) => `${month.slice(0, 8)}${String(i + 1).padStart(2, "0")}`)];
   }, [month]);
   const go = (n: number) => { setJumped(false); setMonth((m) => shift(m, n)); };
-  const pick = useCallback((s: Slot) => { const k = dayKey(s.start); setMonth(monthStart(k)); setDay(k); live.current.onChange(s.start); }, []);
+  const pick = useCallback((s: Slot) => { const k = dayKey(s.start, zone); setMonth(monthStart(k)); setDay(k); live.current.onChange(s.start); }, [zone]);
   const busy = state === "loading";
 
   return (
     <section className="sp-slots" aria-busy={busy}>
       <h2 className="sp-h2 sp-with-icon"><Icon name="calendar" size={28} />{title}</h2>
+      <div className="sp-when">
+        {minutes ? <p>{t("shootLength", { d: duration(minutes, locale) })}</p> : null}
+        <label>
+          {t("zone")}
+          <select value={zone} onChange={(e) => setZone(e.target.value)} data-testid="time-zone">
+            {[...new Set([BERLIN, own, ...ZONES])].map((z) => <option key={z} value={z}>{z === BERLIN ? t("berlinTime") : z === own ? t("zoneMine", { z: zoneName(z) }) : zoneName(z)}</option>)}
+          </select>
+        </label>
+      </div>
+      {state === "ready" && !jumped && soon.length > 0 && !value && month <= monthStart(today) && (
+        <div className="sp-soon" data-testid="next-free"><p className="sp-small">{t("nextFree")}</p><div className="sp-near">{soon.map((s) => <button type="button" key={s.start} className="sp-nearest" onClick={() => pick(s)}>{dayLong(s.start, locale, zone)}<bdi dir="ltr">{timeOf(s.start, zone)}</bdi></button>)}</div></div>
+      )}
       {(notice || jumped) && <p className="sp-notice" role="status">{notice ?? t("jumped")}</p>}
       {state === "failed" ? (
         <p className="sp-notice" role="alert">{t("timesFailed")} <button type="button" className="sp-link" onClick={() => setRound((n) => n + 1)}>{t("retry")}</button></p>
@@ -104,7 +130,7 @@ export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, o
                   if (!list) return <span key={i} className="sp-date" data-today={k === today || undefined} aria-hidden="true"><b>{Number(k.slice(8))}</b></span>;
                   return (
                     <label key={i} className="sp-date" data-today={k === today || undefined}>
-                      <input type="radio" name={`${id}-day`} checked={day === k} onChange={() => { setDay(k); if (value && dayKey(value) !== k) onChange(null); }} aria-label={`${dayLong(list[0].start, locale)}, ${t("freeTimes", { n: list.length })}`} />
+                      <input type="radio" name={`${id}-day`} checked={day === k} onChange={() => { setDay(k); if (value && dayKey(value, zone) !== k) onChange(null); }} aria-label={`${dayLong(list[0].start, locale, zone)}, ${t("freeTimes", { n: list.length })}`} />
                       <b aria-hidden="true">{Number(k.slice(8))}</b>
                     </label>
                   );
@@ -118,13 +144,13 @@ export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, o
             ) : days.size === 0 ? (
               <div role="status">
                 <p className="sp-notice">{t("noTimes")}</p>
-                {(answer?.alternatives.length ?? 0) > 0 && <><p className="sp-small">{t("nearest")}</p><div className="sp-near">{answer!.alternatives.map((s) => <button type="button" key={s.start} className="sp-nearest" onClick={() => pick(s)}>{dayLong(s.start, locale)}<bdi dir="ltr">{timeOf(s.start)}</bdi></button>)}</div></>}
+                {(answer?.alternatives.length ?? 0) > 0 && <><p className="sp-small">{t("nearest")}</p><div className="sp-near">{answer!.alternatives.map((s) => <button type="button" key={s.start} className="sp-nearest" onClick={() => pick(s)}>{dayLong(s.start, locale, zone)}<bdi dir="ltr">{timeOf(s.start, zone)}</bdi></button>)}</div></>}
               </div>
             ) : day && times.length ? (
               <fieldset className="sp-plain" disabled={busy}>
-                <legend className="sp-dayname">{dayLong(times[0].start, locale)} <small>{t("berlinTime")}</small></legend>
+                <legend className="sp-dayname">{dayLong(times[0].start, locale, zone)} <small>{zone === BERLIN ? t("berlinTime") : t("zoneIn", { z: zoneName(zone) })}</small></legend>
                 {PARTS.map(([key, from, to]) => {
-                  const part = times.filter((s) => { const h = Number(timeOf(s.start).slice(0, 2)); return h >= from && h < to; });
+                  const part = times.filter((s) => { const h = Number(timeOf(s.start, zone).slice(0, 2)); return h >= from && h < to; });
                   return part.length ? (
                     <div key={key} className="sp-part" role="group" aria-label={t(key)}>
                       <p className="sp-small" aria-hidden="true">{t(key)}</p>
@@ -132,7 +158,8 @@ export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, o
                         {part.map((s) => (
                           <label key={s.start} className="sp-time">
                             <input type="radio" name={`${id}-time`} checked={value === s.start} onChange={() => onChange(s.start)} />
-                            <bdi dir="ltr">{timeOf(s.start)}</bdi>
+                            <bdi dir="ltr">{timeOf(s.start, zone)}</bdi>
+                            {zone !== BERLIN && <small className="sp-berlin">{t("zoneBerlin", { t: timeOf(s.start) })}</small>}
                           </label>
                         ))}
                       </div>

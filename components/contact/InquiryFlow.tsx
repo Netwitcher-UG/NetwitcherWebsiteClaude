@@ -8,6 +8,7 @@ import { ARROW_COLORS, ARROW_PATH } from "@/components/arrows";
 import { withLocale, type Locale } from "@/lib/i18n/locale";
 import { site, whatsappHref } from "@/lib/site";
 import { attributionFromParams } from "@/lib/attribution";
+import { adConversion, consentFields } from "@/components/service/consent";
 import { track } from "@/lib/track";
 
 /**
@@ -215,11 +216,13 @@ function Flow({ locale = "de" }: { locale?: Locale }) {
           phone: fields.phone,
           hp: fields.hp,
           sourcePage: window.location.pathname,
+          ...consentFields(),
           attribution: attributionFromParams(new URLSearchParams(window.location.search)),
         }),
       });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean } | null;
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; conversion?: { kind: string; id: string } | null } | null;
       const ok = Boolean(res.ok && data?.ok);
+      if (ok) adConversion(data?.conversion);
       if (ok) track("consultation_submitted", { topic: topic?.id ?? "" });
       setSent(ok ? "success" : "error");
     } catch {

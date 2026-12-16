@@ -272,12 +272,12 @@ export async function LandingPage({ page, locale, attribution }: { page: HubLand
 
   // The approved campaign design (Hub: hero layout "campaign").
   const heroBlock = page.blocks.find((b) => b.type === "hero");
-  if (heroBlock?.props?.layout === "campaign") {
+  if (heroBlock && (heroBlock.props?.layout === "campaign" || page.campaign)) {
     return (
       <>
         {page.preview && <div className="fixed inset-x-0 top-0 z-[60] bg-pink py-1.5 text-center text-xs font-bold text-white">{page.published ? ui.unpublished : ui.draft} · v{page.version}</div>}
         {!page.preview && <><LandingVisit slug={page.slug} /><FunnelReporter slug={page.slug} /></>}
-        <CampaignLanding page={page} locale={locale} hub={hub} carry={new URLSearchParams(carry).toString()} fallbackHref={fallbackHref} renderOther={render} />
+        <CampaignLanding page={page} locale={locale} hub={hub} carry={new URLSearchParams(carry).toString()} fallbackHref={fallbackHref} whatsappHref={whatsappHref()} renderOther={render} />
       </>
     );
   }

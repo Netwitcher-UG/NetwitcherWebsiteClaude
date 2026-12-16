@@ -1,11 +1,10 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { SpLocale, Tracking } from "@/lib/service-pages";
+import { useRef, type ReactNode } from "react";
+import type { SpLocale } from "@/lib/service-pages";
 import { spText } from "@/lib/service-text";
 import { whatsappHref } from "@/lib/site";
-import { CONSENT_EVENT, CONSENT_OPEN, readChoice, saveChoice, startAds } from "./consent";
 import { Icon } from "./icons";
 
 export function Menu({ labels, children }: { labels: { menu: string; close: string }; children: ReactNode }) {
@@ -37,35 +36,6 @@ export function LanguageLinks({ locale, locales, label, className }: { locale: S
         <a key={l} href={`${l === "de" ? "" : `/${l}`}${rest}`} hrefLang={l} lang={l} aria-current={l === locale ? "true" : undefined} onClick={(e) => { if (location.search && !e.metaKey && !e.ctrlKey) { e.preventDefault(); location.assign(e.currentTarget.getAttribute("href") + location.search); } }}>{NAMES[l]}</a>
       ))}
     </nav>
-  );
-}
-
-export const ConsentLink = ({ children }: { children: ReactNode }) => <button type="button" onClick={() => dispatchEvent(new Event(CONSENT_OPEN))}>{children}</button>;
-
-/** Both answers look the same size and are one tap away; the page works behind it. */
-export function ConsentBanner({ tracking, text, privacyHref }: { tracking: Tracking; text: Record<"title" | "text" | "yes" | "no" | "now" | "on" | "off" | "privacy", string>; privacyHref: string }) {
-  const [open, setOpen] = useState(false);
-  const [state, setState] = useState<boolean | null>(null);
-  const preview = typeof location !== "undefined" && new URLSearchParams(location.search).has("preview");
-  useEffect(() => {
-    const c = readChoice();
-    setState(c?.ads ?? null);
-    if (!c && !preview) setOpen(true);
-    const again = () => setOpen(true);
-    const changed = () => { setState(readChoice()?.ads ?? null); startAds(tracking); };
-    addEventListener(CONSENT_OPEN, again);
-    addEventListener(CONSENT_EVENT, changed);
-    return () => { removeEventListener(CONSENT_OPEN, again); removeEventListener(CONSENT_EVENT, changed); };
-  }, [tracking, preview]);
-  if (!open) return null;
-  const answer = (yes: boolean) => { setOpen(false); saveChoice(yes); };
-  return (
-    <section className="sp-consent" aria-label={text.title}>
-      <h2>{text.title}</h2>
-      <p>{text.text} <a href={privacyHref}>{text.privacy}</a></p>
-      {state !== null && <p><b>{text.now.replace("{state}", state ? text.on : text.off)}</b></p>}
-      <div><button type="button" onClick={() => answer(false)}>{text.no}</button><button type="button" onClick={() => answer(true)}>{text.yes}</button></div>
-    </section>
   );
 }
 

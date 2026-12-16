@@ -3,118 +3,181 @@
 import type { Tracking } from "@/lib/service-pages";
 
 /**
- * Ad measurement, only after a yes. Until then no request, cookie or script of
- * Meta, TikTok or Google exists on the page. Meta is told through a single image
- * request whose address we write ourselves, so neither the industry of a link nor
- * a personal booking link can travel along.
+ * Ad measurement, only after a yes, and only for the providers that were named
+ * when the visitor said yes. Until then no request, cookie or script of Meta,
+ * TikTok or Google exists on the page. Meta is told through a single request
+ * whose address we write ourselves, so nothing from the address bar, a form or
+ * a personal link can travel along. Personal and preview pages never start any.
  */
 const KEY = "nw-consent";
-export type Choice = { ads: boolean; at: string };
+export type Provider = "meta" | "tiktok" | "ga4";
+export const PROVIDERS: Provider[] = ["meta", "tiktok", "ga4"];
+export type Choice = { ads: boolean; at: string; v?: number; providers?: Provider[] };
 export const CONSENT_EVENT = "nw-consent-change";
 export const CONSENT_OPEN = "nw-consent-open";
 
+let memory: Choice | null = null;
 export function readChoice(): Choice | null {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Choice | null;
-    return v && typeof v.ads === "boolean" && typeof v.at === "string" ? v : null;
+    return v && typeof v.ads === "boolean" && typeof v.at === "string" ? v : memory;
   } catch {
-    return null;
+    return memory;
   }
 }
 
+export const configured = (t: Tracking): Provider[] => PROVIDERS.filter((p) => Boolean(t[p]));
+/** A yes from before the providers were written down does not say who it was for, so it covers nobody. */
+export const agreed = (c: Choice | null): Provider[] => (c?.ads && Array.isArray(c.providers) ? PROVIDERS.filter((p) => c.providers!.includes(p)) : []);
+/** Asked when there is no answer yet, or when a provider was added after a yes. A no stays a no. */
+export const mustAsk = (c: Choice | null, t: Tracking): boolean => configured(t).length > 0 && (c === null || (c.ads && configured(t).some((p) => !agreed(c).includes(p))));
+const allowed = (t: Tracking): Tracking => {
+  const yes = agreed(readChoice());
+  return { meta: yes.includes("meta") ? t.meta : null, tiktok: yes.includes("tiktok") ? t.tiktok : null, ga4: yes.includes("ga4") ? t.ga4 : null };
+};
+
 const COOKIES = ["_fbp", "_fbc", "_ttp", "_tt_enable_cookie", "_ga"];
-export function saveChoice(ads: boolean) {
+export function saveChoice(ads: boolean, tracking: Tracking) {
   const before = readChoice();
-  try { localStorage.setItem(KEY, JSON.stringify({ ads, at: new Date().toISOString() })); } catch { /* private mode: the choice lasts for this page */ }
-  memory = { ads, at: new Date().toISOString() };
+  memory = { ads, at: new Date().toISOString(), v: 2, providers: ads ? configured(tracking) : [] };
+  try { localStorage.setItem(KEY, JSON.stringify(memory)); } catch { /* blocked storage: the choice lasts until the page is closed */ }
   dispatchEvent(new Event(CONSENT_EVENT));
   if (before?.ads && !ads) {
     const names = new Set([...COOKIES, ...document.cookie.split("; ").map((c) => c.split("=")[0]).filter((n) => /^_ga_|^ttcsid/.test(n))]);
     const root = location.hostname.split(".").slice(-2).join(".");
     for (const n of names) for (const d of ["", `; domain=.${root}`, `; domain=${location.hostname}`]) document.cookie = `${n}=; Max-Age=0; path=/${d}`;
     // Scripts that already run cannot be taken back, so the page starts again without them.
-    location.reload();
+    if (running) location.reload();
   }
 }
-let memory: Choice | null = null;
-const choice = () => readChoice() ?? memory;
 
-/** Goes along with a booking or order; the Hub stores it and only then reports a conversion. */
-export const consentFields = () => { const c = choice(); return c?.ads ? { consent: { agreedAt: c.at } } : {}; };
+/** Goes along with a booking or an inquiry; the Hub stores it and only then reports a conversion. */
+export const consentFields = () => { const c = readChoice(); const providers = agreed(c); return providers.length ? { consent: { agreedAt: c!.at, providers } } : {}; };
 
 type W = Window & { ttq?: { page: () => void; track: (e: string, p?: object, o?: object) => void }; dataLayer?: unknown[]; gtag?: (...a: unknown[]) => void };
 let ids: Tracking | null = null;
-let started = false;
+let running = false;
+let counted: string | null = null;
 
-/** The public address without anything personal or sensitive: only language and service. */
-const cleanUrl = (path = location.pathname) => `${location.origin}${path.replace(/\/(termin|auftrag)\/.*$/, "/$1")}`;
+/** Personal booking and order pages, return pages of the payment, and previews. */
+export const isPrivate = (path: string, search: string) => /\/(termin|auftrag)(\/|$)|\/buchen\/(danke|abgebrochen)/.test(path) || new URLSearchParams(search).has("preview");
+/** TikTok's script reads the address bar itself, so it only starts where every parameter is a campaign parameter. */
+const HARMLESS = /^(utm_[a-z]+|gclid|fbclid|ttclid|msclkid|lp|from|package|location|billing|service)$/;
+const cleanUrl = (path: string) => `${location.origin}${path}`;
 const script = (src: string) => { const s = document.createElement("script"); s.async = true; s.src = src; document.head.append(s); };
 const setCookie = (name: string, value: string) => { document.cookie = `${name}=${value}; Max-Age=7776000; path=/; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`; };
 
-function meta(event: string, o: { id?: string; value?: string | null; currency?: string | null; url?: string } = {}) {
+function meta(event: string, o: { id?: string; value?: string | null; currency?: string | null; data?: Record<string, string> } = {}) {
   if (!ids?.meta) return;
-  const q = new URLSearchParams({ id: ids.meta, ev: event, dl: o.url ?? cleanUrl(), noscript: "1", ts: String(Date.now()) });
+  const q = new URLSearchParams({ id: ids.meta, ev: event, dl: cleanUrl(location.pathname), noscript: "1", ts: String(Date.now()) });
   if (o.id) q.set("eid", o.id);
   if (o.value) { q.set("cd[value]", o.value); q.set("cd[currency]", o.currency ?? "EUR"); }
+  for (const [k, v] of Object.entries(o.data ?? {})) q.set(`cd[${k}]`, v);
   const fbp = /(?:^|; )_fbp=([^;]+)/.exec(document.cookie)?.[1];
   const fbc = /(?:^|; )_fbc=([^;]+)/.exec(document.cookie)?.[1];
   if (fbp) q.set("fbp", fbp);
   if (fbc) q.set("fbc", fbc);
-  const img = new Image();
-  img.referrerPolicy = "no-referrer";
-  img.src = `https://www.facebook.com/tr/?${q}`;
+  // keepalive: an answer is often followed by the next page at once.
+  void fetch(`https://www.facebook.com/tr/?${q}`, { mode: "no-cors", keepalive: true, credentials: "omit", referrerPolicy: "no-referrer" }).catch(() => {});
 }
 
-export function startAds(tracking: Tracking) {
-  if (started || !choice()?.ads || !(tracking.meta || tracking.tiktok || tracking.ga4)) return;
-  started = true;
-  ids = tracking;
+function start(tracking: Tracking): boolean {
+  const yes = allowed(tracking);
+  if (!configured(yes).length) return false;
+  ids = { meta: ids?.meta ?? yes.meta, tiktok: ids?.tiktok ?? null, ga4: ids?.ga4 ?? null };
   const w = window as W;
-  const personal = /\/(termin|auftrag)\//.test(location.pathname);
   const params = new URLSearchParams(location.search);
-  if (tracking.meta) {
+  if (yes.meta) {
     if (!document.cookie.includes("_fbp=")) setCookie("_fbp", `fb.1.${Date.now()}.${Math.floor(Math.random() * 1e10)}`);
     const click = params.get("fbclid");
-    if (click && /^[\w-]{10,250}$/.test(click)) setCookie("_fbc", `fb.1.${Date.now()}.${click}`);
-    if (!personal) meta("PageView");
+    if (click && /^[\w-]{10,250}$/.test(click) && !document.cookie.includes(click)) setCookie("_fbc", `fb.1.${Date.now()}.${click}`);
   }
-  if (tracking.ga4) {
+  if (yes.ga4 && !ids.ga4) {
+    ids.ga4 = yes.ga4;
     w.dataLayer = w.dataLayer ?? [];
     w.gtag = function gtag(...args: unknown[]) { void args; w.dataLayer!.push(arguments); }; // eslint-disable-line prefer-rest-params
     w.gtag("js", new Date());
     w.gtag("consent", "default", { ad_storage: "granted", analytics_storage: "granted", ad_user_data: "granted", ad_personalization: "denied" });
-    w.gtag("config", tracking.ga4, { page_location: cleanUrl(), page_referrer: "", send_page_view: !personal });
-    script(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(tracking.ga4)}`);
+    w.gtag("config", yes.ga4, { page_location: cleanUrl(location.pathname), page_referrer: "", send_page_view: false });
+    script(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(yes.ga4)}`);
   }
-  // TikTok's script reads the address bar itself. Where that says more than the service, it stays away; the Hub reports instead.
-  if (tracking.tiktok && !personal && !params.has("industry") && !params.has("preview")) {
+  if (yes.tiktok && !ids.tiktok && [...params.keys()].every((k) => HARMLESS.test(k))) {
+    ids.tiktok = yes.tiktok;
     const q: unknown[][] & Record<string, unknown> = [] as never;
     const calls = ["page", "track", "identify", "instances", "debug", "on", "off", "once", "ready", "alias", "group", "enableCookie", "disableCookie"];
     for (const c of calls) q[c] = (...a: unknown[]) => q.push([c, ...a]);
-    q._i = { [tracking.tiktok]: [] }; q._t = { [tracking.tiktok]: Date.now() }; q._o = { [tracking.tiktok]: {} };
+    q._i = { [yes.tiktok]: [] }; q._t = { [yes.tiktok]: Date.now() }; q._o = { [yes.tiktok]: {} };
     Object.assign(w, { TiktokAnalyticsObject: "ttq", ttq: q });
-    script(`https://analytics.tiktok.com/i18n/pixel/events.js?sdkid=${encodeURIComponent(tracking.tiktok)}&lib=ttq`);
-    w.ttq!.page();
+    script(`https://analytics.tiktok.com/i18n/pixel/events.js?sdkid=${encodeURIComponent(yes.tiktok)}&lib=ttq`);
   }
+  running = true;
+  return true;
+}
+
+/** One page view per navigation: not for a second mount, not for an anchor, again when the visitor comes back later. */
+export function pageView(tracking: Tracking, path: string) {
+  if (isPrivate(path, location.search)) {
+    // Reached inside the running page: start again, so no script stays on a personal address.
+    if (running) location.reload();
+    return;
+  }
+  if (counted === path || !start(tracking)) return;
+  counted = path;
+  const w = window as W;
+  meta("PageView");
+  w.gtag?.("event", "page_view", { page_location: cleanUrl(path), page_title: "", page_referrer: "" });
+  if ([...new URLSearchParams(location.search).keys()].every((k) => HARMLESS.test(k))) w.ttq?.page();
+  for (const [step, o] of waiting.splice(0)) adStep(step, o);
+}
+/** The browser brought the page back from its own memory: that is a new visit to it. */
+export const pageRestored = () => { counted = null; };
+
+/** Steps, each under its own name. Only the offer's key and the place go along: never an address, a time or a name. */
+let last = { mark: "", at: 0 };
+/** A link can open the booking a moment before the page view is counted. Only kept for a visitor who has already agreed. */
+const waiting: [AdStep, { package?: string | null; location?: string | null }][] = [];
+export type AdStep = "package_selected" | "booking_started" | "time_selected" | "whatsapp_clicked";
+export function adStep(step: AdStep, o: { package?: string | null; location?: string | null } = {}) {
+  if (!running) {
+    if (agreed(readChoice()).length && !isPrivate(location.pathname, location.search) && waiting.length < 5) waiting.push([step, { ...o }]);
+    return;
+  }
+  // One tap on WhatsApp can be announced by the link and by the selector; the same package twice is one choice.
+  const mark = step === "whatsapp_clicked" ? step : `${step}|${o.package ?? ""}|${o.location ?? ""}`;
+  if (last.mark === mark && (step === "package_selected" || Date.now() - last.at < 1500)) return;
+  last = { mark, at: Date.now() };
+  const data: Record<string, string> = {};
+  if (o.package && /^[A-Za-z0-9_-]{1,80}$/.test(o.package)) data.package = o.package;
+  if (o.location && /^[A-Z_]{4,20}$/.test(o.location)) data.location = o.location;
+  const w = window as W;
+  meta(step, { data });
+  w.gtag?.("event", step, data);
+  w.ttq?.track(step, data);
 }
 
 export function adCheckoutStarted(value: string | null, currency: string) {
-  if (!started) return;
+  if (!running) return;
   const w = window as W;
   meta("InitiateCheckout", { value, currency });
   w.ttq?.track("InitiateCheckout", value ? { value: Number(value), currency } : {});
   w.gtag?.("event", "begin_checkout", value ? { value: Number(value), currency } : {});
 }
 
-/** Same id as the Hub's own report, so a platform counts the purchase once. A renewal never gets here. */
-export function adConversion(c: { kind: string; id: string; value: string | null; currency: string | null }) {
-  if (!started) return;
+/**
+ * Only for facts the Hub has already stored, with the Hub's own id, so a platform
+ * counts browser and server once. Payments are not sent from a browser at all.
+ * When the Hub reports to Analytics itself, this stays out of it: Analytics
+ * merges nothing but purchases.
+ */
+export function adConversion(c: { kind: string; id: string } | null | undefined, tracking?: Tracking) {
+  if (!running || !c || (c.kind !== "lead" && c.kind !== "schedule") || !/^[a-z]+-[0-9a-f]{32}$/.test(c.id)) return;
   try {
     const key = `nw-c-${c.id}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
   } catch { /* counted once by its id anyway */ }
   const w = window as W;
-  meta(c.kind === "purchase" ? "Purchase" : c.kind === "schedule" ? "Schedule" : "Lead", { id: c.id, value: c.value, currency: c.currency });
-  w.gtag?.("event", c.kind === "purchase" ? "purchase" : "generate_lead", { transaction_id: c.id, ...(c.value ? { value: Number(c.value), currency: c.currency ?? "EUR" } : {}) });
+  meta(c.kind === "schedule" ? "Schedule" : "Lead", { id: c.id });
+  w.ttq?.track(c.kind === "schedule" ? "Contact" : "SubmitForm", {}, { event_id: c.id });
+  if (!(tracking ?? ids)?.ga4Server) w.gtag?.("event", c.kind === "schedule" ? "booking_confirmed" : "generate_lead", { event_id: c.id });
 }

@@ -1,8 +1,10 @@
+import { revalidateTag } from "next/cache";
 import type { NextRequest } from "next/server";
 import { sanitizeAttribution } from "@/lib/attribution";
+import { adConsent } from "@/lib/ad-consent";
 import { forbidden, rateLimited, sameOrigin, tooMany } from "@/lib/booking-guard";
 import { visitorIp } from "@/lib/hub";
-import { SLUG, spHub, spPrefix, type SpLocale } from "@/lib/service-pages";
+import { SLUG, spHub, spPrefix, spTag, type SpLocale } from "@/lib/service-pages";
 import { site } from "@/lib/site";
 
 export const runtime = "nodejs";
@@ -29,14 +31,10 @@ async function relay(r: Response | null): Promise<Response> {
   return json(await r.json().catch(() => ({ ok: false, error: "failed" })), r.status);
 }
 
-/** Only with the visitor's yes, and only the ad platforms' own ids. Read from cookies here, never from the page. */
-function adConsent(request: NextRequest, body: Record<string, unknown>) {
-  const c = body.consent as { agreedAt?: unknown } | null | undefined;
-  if (!c || typeof c.agreedAt !== "string" || Number.isNaN(Date.parse(c.agreedAt))) return null;
-  const cookie = (name: string, rule: RegExp) => { const v = request.cookies.get(name)?.value; return v && rule.test(v) ? v : undefined; };
-  const clicks = (body.attribution as { clickIds?: { ttclid?: unknown } } | null)?.clickIds;
-  const ttclid = typeof clicks?.ttclid === "string" && /^[\w.-]{1,500}$/.test(clicks.ttclid) ? clicks.ttclid : undefined;
-  return { agreedAt: new Date(c.agreedAt).toISOString(), fbp: cookie("_fbp", /^fb\.[\w.-]{1,120}$/), fbc: cookie("_fbc", /^fb\.[\w.-]{1,300}$/), ttp: cookie("_ttp", /^[\w.-]{1,120}$/), ttclid, userAgent: request.headers.get("user-agent")?.slice(0, 400) };
+/** The Hub refused because the offer is no longer what the page shows: the next look at the page must be the current one. */
+async function relayOffer(slug: string, r: Response | null): Promise<Response> {
+  if (r?.status === 409 && ((await r.clone().json().catch(() => null)) as { error?: string } | null)?.error === "price_changed") revalidateTag(spTag(slug));
+  return relay(r);
 }
 
 function customer(v: unknown) {
@@ -93,8 +91,8 @@ export async function POST(request: NextRequest, { params }: Ctx) {
 
   if (kind === "journey") {
     if (rateLimited(`sp-journey:${ip}`, 120, 60_000)) return tooMany();
-    const { journeyId, slug, event, industry, linkPackage, packageAlias, detail, version, device, utm, experiment } = b;
-    return relay(await spHub("journeys", { method: "POST", ip, ua, json: { journeyId, slug, event, locale, industry, linkPackage, packageAlias, detail, version, device, utm, experiment, preview } }));
+    const { journeyId, slug, event, industry, linkPackage, packageAlias, detail, version, device, utm, experiment, location, landingPage } = b;
+    return relay(await spHub("journeys", { method: "POST", ip, ua, json: { journeyId, slug, event, locale, industry, linkPackage, packageAlias, detail, version, device, utm, experiment, location, landingPage, preview } }));
   }
   // The field nobody sees must stay empty.
   if (str(b.website_url, 200)) return bad();
@@ -105,8 +103,8 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   if ((kind === "book" || kind === "order" || kind === "callback") && SLUG.test(id ?? "")) {
     if (rateLimited(`sp-${kind}:${ip}`, 10, 600_000)) return tooMany();
     if (b.legal !== true && kind !== "callback") return bad(["legal"]);
-    if (kind === "book") return relay(await spHub(`service-pages/${id}/book`, { method: "POST", ip, ua, json: { ...common, package: b.package, start: b.start, extras, customer: customer(b.customer), meetingType: b.meetingType === "PHONE" || b.meetingType === "MEET" ? b.meetingType : undefined, expectedGross } }));
-    if (kind === "order") return relay(await spHub(`service-pages/${id}/order`, { method: "POST", ip, ua, json: { ...common, package: b.package, extras, customer: customer(b.customer), idempotencyKey: b.idempotencyKey, scope: b.scope, expectedGross } }));
+    if (kind === "book") return relayOffer(id, await spHub(`service-pages/${id}/book`, { method: "POST", ip, ua, json: { ...common, package: b.package, start: b.start, extras, customer: customer(b.customer), expectedLocation: b.location === "STUDIO" || b.location === "CUSTOMER_SITE" || b.location === "ONLINE" ? b.location : undefined, meetingType: b.meetingType === "PHONE" || b.meetingType === "MEET" ? b.meetingType : undefined, expectedGross } }));
+    if (kind === "order") return relayOffer(id, await spHub(`service-pages/${id}/order`, { method: "POST", ip, ua, json: { ...common, package: b.package, extras, customer: customer(b.customer), idempotencyKey: b.idempotencyKey, scope: b.scope, expectedGross } }));
     return relay(await spHub(`service-pages/${id}/callback`, { method: "POST", ip, ua, json: { ...common, package: b.package, customer: customer(b.customer) } }));
   }
   if ((kind === "booking" || kind === "order-change") && TOKEN.test(id ?? "")) {

@@ -209,6 +209,37 @@ const M = {
   shootDone: ["موعد التصوير مثبّت:", "Ihr Drehtermin steht:", "Your shoot is booked:"],
   videos: ["فيديوهات", "Videos", "videos"], shoots: ["جلسات تصوير", "Drehs", "shoots"], designs: ["تصاميم", "Designs", "designs"], posts: ["منشورات", "Beiträge", "posts"], products: ["منتجات", "Produkte", "products"],
   // Consent
+  place: ["وين بدك التصوير؟", "Wo soll gedreht werden?", "Where should we shoot?"],
+  placeSTUDIO: ["بالاستوديو", "Im Studio", "In the studio"],
+  placeCUSTOMER_SITE: ["عند العميل", "Vor Ort", "At your place"],
+  placeONLINE: ["أونلاين", "Online", "Online"],
+  placeChanged: ["غيّرت المكان، فتغيّر السعر والمواعيد. اختار موعد جديد.", "Der Ort ist neu, damit auch Preis und Termine. Bitte wählen Sie eine neue Zeit.", "The place changed, and so did price and times. Please choose a new time."],
+  placeMoved: ["تغيّر مكان هالعرض. شوف السعر والموعد من جديد.", "Der Ort dieses Angebots hat sich geändert. Bitte prüfen Sie Preis und Termin.", "The place of this offer has changed. Please check price and time again."],
+  budgetTitle: ["بنفس الميزانية", "Gleiches Budget", "Same budget"],
+  budgetText: ["نفس السعر، بس الكمية بتختلف حسب المكان.", "Gleicher Preis, der Umfang hängt vom Ort ab.", "Same price, the scope depends on the place."],
+  pieces: ["{n} فيديو", "{n} Videos", "{n} videos"],
+  campaignEnded: ["خلص عرض «{label}». هي الأسعار الحالية.", "Das Angebot „{label}“ ist beendet. Das sind die aktuellen Preise.", "The offer “{label}” has ended. These are the current prices."],
+  campaignUntil: ["العرض لغاية {date}", "Angebot bis {date}", "Offer until {date}"],
+  campRequest: ["اطلب موعد تصوير", "Drehtermin anfragen", "Request a shoot"],
+  campPay: ["احجز وادفع", "Buchen und bezahlen", "Book and pay"],
+  campFree: ["احجز استشارة مجانية", "Kostenlose Beratung buchen", "Book a free call"],
+  campAsk: ["اطلب عرض سعر", "Angebot anfragen", "Request a quote"],
+  campBuy: ["اطلب وادفع", "Bestellen und bezahlen", "Order and pay"],
+  campNext: ["الخطوة الجاية:", "Nächster Schritt:", "Next step:"],
+  campRequestNext: ["اختار اليوم والساعة وابعت طلبك. منأكدلك الموعد، وهلق ما في دفع.", "Tag und Uhrzeit wählen und Anfrage senden. Wir bestätigen den Termin, jetzt wird nichts bezahlt.", "Choose a day and time and send your request. We confirm the shoot, nothing is paid now."],
+  campPayNext: ["اختار اليوم والساعة وادفع أونلاين.", "Tag und Uhrzeit wählen und online bezahlen.", "Choose a day and time and pay online."],
+  campFreeNext: ["اختار اليوم والساعة. المكالمة ما بتكلفك شي.", "Tag und Uhrzeit wählen. Das Gespräch kostet nichts.", "Choose a day and time. The call costs nothing."],
+  campAskNext: ["احكيلنا شو بدك، ومنبعتلك عرض سعر.", "Sagen Sie uns, was Sie brauchen. Sie bekommen ein Angebot.", "Tell us what you need and we send you a quote."],
+  campBuyNext: ["اختار الباقة وادفع أونلاين، وبعدها منطلب منك التفاصيل.", "Paket wählen und online bezahlen, danach fragen wir die Details ab.", "Choose a package and pay online, then we ask for the details."],
+  campOver: ["خلص عرض «{label}». اكتبلنا ومنخبرك شو المتاح هلق.", "Das Angebot „{label}“ ist beendet. Schreiben Sie uns, was gerade möglich ist.", "The offer “{label}” has ended. Message us to see what is available now."],
+  campNone: ["هالعرض مو متاح هلق. اكتبلنا ومنساعدك.", "Dieses Angebot ist gerade nicht verfügbar. Schreiben Sie uns.", "This offer is not available right now. Message us."],
+  campOften: ["كل قديش؟", "Wie oft?", "How often?"],
+  nextFree: ["أقرب مواعيد فاضية", "Nächste freie Termine", "Next free times"],
+  shootLength: ["المدة: {d}", "Dauer: {d}", "Length: {d}"],
+  zone: ["التوقيت", "Zeitzone", "Time zone"],
+  zoneMine: ["توقيتي: {z}", "Meine Zeit: {z}", "My time: {z}"],
+  zoneIn: ["بتوقيت {z}", "Zeit in {z}", "{z} time"],
+  zoneBerlin: ["ببرلين: {t}", "In Berlin: {t}", "In Berlin: {t}"],
   consentTitle: ["بتسمحلنا نقيس الإعلانات؟", "Dürfen wir Werbung messen?", "May we measure our ads?"],
   consentText: ["إذا وافقت، منستخدم {tools} لنعرف أي إعلان جابك. بدون موافقتك ما بيشتغلوا، والموقع بيمشي متل ما هو.", "Mit Ihrem Ja nutzen wir {tools}, um zu sehen, welche Anzeige wirkt. Ohne Ihr Ja bleibt das aus, die Seite funktioniert genauso.", "If you agree, we use {tools} to see which ad brought you here. Without it nothing runs and the site works the same."],
   consentYes: ["موافق", "Zustimmen", "Agree"],
@@ -238,16 +269,19 @@ export function price(amount: string | number, currency = "EUR", locale: SpLocal
 }
 export const rate = (value: string) => String(Number(value));
 
-const fmt = (locale: SpLocale, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(LANG[locale], { timeZone: "Europe/Berlin", ...o });
-export const timeOf = (iso: string) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
-export const dayLong = (iso: string, locale: SpLocale) => fmt(locale, { weekday: "long", day: "numeric", month: "long" }).format(new Date(iso));
+export const BERLIN = "Europe/Berlin";
+const fmt = (locale: SpLocale, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(LANG[locale], { timeZone: BERLIN, ...o });
+export const timeOf = (iso: string, zone = BERLIN) => new Intl.DateTimeFormat("de-DE", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+/** "Istanbul" for "Europe/Istanbul", in the reader's language where the browser knows it. */
+export const zoneName = (zone: string) => zone.split("/").pop()!.replace(/_/g, " ");
+export const dayLong = (iso: string, locale: SpLocale, zone = BERLIN) => fmt(locale, { timeZone: zone, weekday: "long", day: "numeric", month: "long" }).format(new Date(iso));
 export const dateLong = (iso: string, locale: SpLocale) => fmt(locale, { day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
 export const weekday = (iso: string, locale: SpLocale) => fmt(locale, { weekday: locale === "ar" ? "long" : "short" }).format(new Date(iso)).replace(/\.$/, "");
 /** Two letters in German and English; Arabic names without the article fit the same column. */
 export const weekdayShort = (iso: string, locale: SpLocale) => (locale === "ar" ? fmt(locale, { weekday: "long" }).format(new Date(iso)).replace(/^ال/, "") : fmt(locale, { weekday: "short" }).format(new Date(iso)).replace(/\.$/, "").slice(0, locale === "de" ? 2 : 3));
 export const monthName = (iso: string, locale: SpLocale) => fmt(locale, { month: "long", year: "numeric" }).format(new Date(iso));
 /** YYYY-MM-DD in Berlin, the key of a day. */
-export const dayKey = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+export const dayKey = (iso: string, zone = BERLIN) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 
 export function duration(minutes: number, locale: SpLocale): string {
   if (minutes < 60) return { ar: `${minutes} دقيقة`, de: `${minutes} Minuten`, en: `${minutes} minutes` }[locale];

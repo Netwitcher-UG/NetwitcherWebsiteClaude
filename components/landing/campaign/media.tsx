@@ -16,6 +16,9 @@ export function PlayBadge({ size = "lg" }: { size?: "lg" | "sm" }) {
   );
 }
 
+/** "reel.ar.vtt" is named after its language. */
+const captionName = (src: string) => ({ ar: "عربي", de: "Deutsch", en: "English" })[/\.(ar|de|en)\.vtt$/.exec(src)?.[1] as "ar" | "de" | "en"] ?? "CC";
+
 /** Full-screen player for one or several videos (arrow keys / swipe buttons switch). */
 export function MediaViewer({ items, index, onClose, onIndex, closeLabel }: { items: Media[]; index: number; onClose: () => void; onIndex: (i: number) => void; closeLabel: string }) {
   const item = items[index];
@@ -47,7 +50,9 @@ export function MediaViewer({ items, index, onClose, onIndex, closeLabel }: { it
         {embed ? (
           <iframe src={embed} title={item.title || "Video"} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen className="size-full rounded-[18px] bg-black" />
         ) : (
-          <video key={item.src} src={item.src} poster={item.poster || undefined} controls autoPlay playsInline onLoadedMetadata={(e) => setMeasured({ src: item.src, vertical: e.currentTarget.videoHeight > e.currentTarget.videoWidth })} className="size-full rounded-[18px] bg-black object-contain" />
+          <video key={item.src} src={item.src} poster={item.poster || undefined} controls autoPlay playsInline onLoadedMetadata={(e) => setMeasured({ src: item.src, vertical: e.currentTarget.videoHeight > e.currentTarget.videoWidth })} className="size-full rounded-[18px] bg-black object-contain">
+            {item.captions && <track kind="captions" src={item.captions} label={captionName(item.captions)} default />}
+          </video>
         )}
       </div>
       {items.length > 1 && (
@@ -60,12 +65,12 @@ export function MediaViewer({ items, index, onClose, onIndex, closeLabel }: { it
 }
 
 /** Hero video card: poster (or muted loop) with play button and label; opens the player on click. */
-export function HeroVideo({ video, closeLabel, playLabel }: { video: { src: string; poster: string; label: string; autoplay: boolean }; closeLabel: string; playLabel: string }) {
+export function HeroVideo({ video, closeLabel, playLabel, compact }: { /** Lower on phones, so offer, price and button share the first screen. */ compact?: boolean; video: { src: string; poster: string; label: string; autoplay: boolean; captions?: string }; closeLabel: string; playLabel: string }) {
   const [open, setOpen] = useState(false);
   const file = !embedOf(video.src);
   return (
     <>
-      <button type="button" onClick={() => { setOpen(true); track("video_played", { where: "hero" }); }} aria-label={video.label || playLabel} data-testid="hero-video" className="group relative block aspect-video w-full overflow-hidden bg-[var(--lp-ink,#1d1838)] sm:rounded-[var(--lp-radius-media,20px)]">
+      <button type="button" onClick={() => { setOpen(true); track("video_played", { where: "hero" }); }} aria-label={video.label || playLabel} data-testid="hero-video" className={`group relative block w-full overflow-hidden bg-[var(--lp-ink,#1d1838)] sm:rounded-[var(--lp-radius-media,20px)] ${compact ? "aspect-[5/2] sm:aspect-video" : "aspect-video"}`}>
         {file && video.autoplay ? (
           <>
             {video.poster && <img src={video.poster} alt="" className="absolute inset-0 size-full object-cover object-[50%_60%]" />}
@@ -80,7 +85,7 @@ export function HeroVideo({ video, closeLabel, playLabel }: { video: { src: stri
         <span className="absolute inset-0 flex items-center justify-center transition group-hover:scale-105"><PlayBadge /></span>
         {video.label && <span className="absolute bottom-3 start-3 rounded-[8px] bg-black/75 px-3 py-1.5 text-[0.9rem] font-bold text-white">{video.label}</span>}
       </button>
-      {open && <MediaViewer items={[{ src: video.src, poster: video.poster, title: video.label, orientation: "horizontal" }]} index={0} onIndex={() => undefined} onClose={() => setOpen(false)} closeLabel={closeLabel} />}
+      {open && <MediaViewer items={[{ src: video.src, poster: video.poster, title: video.label, captions: video.captions, orientation: "horizontal" }]} index={0} onIndex={() => undefined} onClose={() => setOpen(false)} closeLabel={closeLabel} />}
     </>
   );
 }

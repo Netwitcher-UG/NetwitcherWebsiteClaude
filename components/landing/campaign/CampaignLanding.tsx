@@ -6,9 +6,10 @@ import { bookingText, formatRate, formatSaleEnd, pick } from "@/lib/booking-i18n
 import { PackagePrice } from "@/components/booking/PackagePrice";
 import { StickyCta } from "@/components/landing/campaign/StickyCta";
 import { HeroVideo, ReelsStrip } from "@/components/landing/campaign/media";
-import { safeMedia, type Media } from "@/lib/landing-media";
+import { captionsOf, safeMedia, type Media } from "@/lib/landing-media";
 import { CampaignBooking, OpenBookingLink } from "@/components/landing/campaign/CampaignBooking";
 import { PageFlags } from "@/components/landing/campaign/PageFlags";
+import { LinkedCta, LinkedOffers, LinkedPanel, LinkedProvider } from "@/components/landing/campaign/Linked";
 import { runningOffer, YearEndBand, type RunningOffer } from "@/components/landing/campaign/YearEndBand";
 import { getProject } from "@/lib/portfolio";
 import { getProjectAr } from "@/lib/portfolio.ar";
@@ -72,8 +73,11 @@ function Headline({ text, highlight }: { text: string; highlight: string }) {
  * running offer, a band with a countdown leads the page. Everything comes from
  * the Hub page and the live catalogue.
  */
-export function CampaignLanding({ page, locale, hub, carry, fallbackHref, renderOther }: { page: HubLandingPage; locale: Locale; hub: HubService | null; carry: string; fallbackHref: string; renderOther: (block: HubBlock, index: number) => Promise<ReactNode> | ReactNode }) {
+export function CampaignLanding({ page, locale, hub: catalogue, carry, fallbackHref, whatsappHref, renderOther }: { page: HubLandingPage; locale: Locale; hub: HubService | null; carry: string; fallbackHref: string; whatsappHref: string; renderOther: (block: HubBlock, index: number) => Promise<ReactNode> | ReactNode }) {
   const ui = UI[locale];
+  const linked = page.campaign;
+  // A linked campaign never shows the older catalogue's packages next to its own.
+  const hub = linked ? null : catalogue;
   const blocks = page.blocks;
   const design = blocks.find((b) => b.type === "design");
   const hero = blocks.find((b) => b.type === "hero")!;
@@ -85,21 +89,24 @@ export function CampaignLanding({ page, locale, hub, carry, fallbackHref, render
   const bookable = Boolean(hub?.booking.bookable);
   const bookingHref = hub && bookable ? `${withLocale("/buchen", locale)}?service=${encodeURIComponent(hub.slug)}${lead ? `&package=${encodeURIComponent(lead.key)}` : ""}${carry ? `&${carry}` : ""}` : fallbackHref;
   const ctaLabel = str((h.cta as { label?: string } | null)?.label);
-  const v = h.video as { src?: string; poster?: string; label?: string; autoplay?: boolean } | null;
-  const video = v && safeMedia(v.src) ? { src: v.src, poster: safeMedia(v.poster) ? v.poster : "", label: str(v.label), autoplay: Boolean(v.autoplay) } : null;
+  const v = h.video as { src?: string; poster?: string; label?: string; autoplay?: boolean; captions?: string } | null;
+  const video = v && safeMedia(v.src) ? { src: v.src, poster: safeMedia(v.poster) ? v.poster : "", label: str(v.label), autoplay: Boolean(v.autoplay), captions: captionsOf(v.captions) } : null;
   const image = h.image as { src?: string; alt?: string } | null;
   const hasMedia = Boolean(video || (image?.src && safeMedia(image.src)));
-  const reelItems: Media[] = arr<Media>(reels?.props?.items).filter((m) => safeMedia(m.src)).map((m) => ({ src: m.src, poster: safeMedia(m.poster) ? m.poster : "", title: str(m.title), orientation: m.orientation === "horizontal" ? "horizontal" : "vertical" }));
+  const reelItems: Media[] = arr<Media>(reels?.props?.items).filter((m) => safeMedia(m.src)).map((m) => ({ src: m.src, poster: safeMedia(m.poster) ? m.poster : "", title: str(m.title), captions: captionsOf(m.captions), orientation: m.orientation === "horizontal" ? "horizontal" : "vertical" }));
   const dp = design?.props ?? {};
   // The seasonal look needs a real running offer: no offer, no band and no countdown.
-  const offer = dp.skin === "yearEnd" ? runningOffer(offered) : null;
+  const saleEnds = (linked?.offers ?? []).map((o) => o.sale?.endsAt).filter((x): x is string => Boolean(x)).sort((a, b) => Date.parse(a) - Date.parse(b));
+  const offer = dp.skin === "yearEnd" ? (linked ? (saleEnds.length ? { endsAt: saleEnds[0], serverNow: serverNow() } : null) : runningOffer(offered)) : null;
   const arrow = <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 shrink-0 -scale-x-100 rtl:scale-x-100"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
   const sub = lead ? pick(lead.description, locale) || [lead.durationMinutes ? ui.hours(String(Math.round((lead.durationMinutes / 60) * 10) / 10)) : null, lead.deliverableCount ? ui.outputs(lead.deliverableCount) : null].filter(Boolean).join(" · ") : "";
 
   // The remaining sections keep the page order (hero, design and reels are placed above).
   const rest = blocks.map((b, i) => [b, i] as const).filter(([b]) => !["hero", "design", "reels"].includes(b.type));
+  const pkgBlock = blocks.find((b) => b.type === "packages")?.props;
+  const offersSection = linked ? <LinkedOffers key="offers" headline={str(pkgBlock?.headline)} intro={str(pkgBlock?.intro)} heading={H2} button="mt-auto flex min-h-11 items-center justify-center rounded-[var(--lp-radius-btn)] border border-[var(--lp-ink)] px-6 py-2 text-center font-heading font-bold transition hover:bg-[var(--lp-mute)]" /> : null;
 
-  return (
+  const body = (
     <div style={campaignTheme(design)} className="nw-campaign bg-[linear-gradient(180deg,var(--lp-bg-from)_0%,var(--lp-bg-to)_100%)] pt-[72px] text-[var(--lp-ink)] lg:pt-[92px]" data-testid="campaign-page">
       <PageFlags whatsapp={dp.showWhatsApp !== false} header={dp.showHeader !== false} footer={dp.showFooter !== false} />
       {offer && <YearEndBand offer={offer} locale={locale} />}
@@ -109,7 +116,7 @@ export function CampaignLanding({ page, locale, hub, carry, fallbackHref, render
             {hasMedia && (
               <figure className="relative -mx-4 sm:mx-0 sm:mt-6 lg:order-3 lg:mt-8">
                 {video ? (
-                  <HeroVideo video={video} closeLabel={ui.close} playLabel={ui.play} />
+                  <HeroVideo video={video} closeLabel={ui.close} playLabel={ui.play} compact={Boolean(linked)} />
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={image!.src} alt={image!.alt ?? ""} fetchPriority="high" className="aspect-video w-full object-cover object-[50%_60%] sm:rounded-[var(--lp-radius-media)] lg:aspect-video" />
@@ -133,7 +140,8 @@ export function CampaignLanding({ page, locale, hub, carry, fallbackHref, render
                 </div>
               </div>
             )}
-            {ctaLabel && (
+            {linked && <div className="mt-4 border-t border-[var(--lp-line)] pt-4 lg:hidden"><LinkedPanel name="hero-offer" cta={CTA} testId="hero-cta" whatsapp={whatsappHref} /></div>}
+            {!linked && ctaLabel && (
               <div className="mt-5 lg:hidden">
                 {bookable ? (
                   <OpenBookingLink href={bookingHref} where="hero" className={CTA} testId="hero-cta">{ctaLabel}{arrow}</OpenBookingLink>
@@ -146,6 +154,11 @@ export function CampaignLanding({ page, locale, hub, carry, fallbackHref, render
           {reels && <ReelsStrip items={reelItems} headline={str(reels.props.headline)} closeLabel={ui.close} />}
         </div>
 
+        {linked && (
+          <aside className="hidden min-w-0 lg:block">
+            <div className="sticky top-24 rounded-[var(--lp-radius-card)] border border-[var(--lp-line)] bg-white p-7"><LinkedPanel name="panel-offer" cta={CTA} whatsapp={whatsappHref} /></div>
+          </aside>
+        )}
         {hub && bookable && (
           <div className="min-w-0">
             <div className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]">
@@ -164,10 +177,23 @@ export function CampaignLanding({ page, locale, hub, carry, fallbackHref, render
           </div>
         )}
       </section>
-      {rest.map(([b, i]) => (
+      {linked && !pkgBlock && offersSection}
+      {rest.map(([b, i]) => linked && b.type === "packages" ? offersSection : linked && b.type === "cta" ? (
+        <section key={b.id} className="bg-[var(--lp-cta)] text-[var(--lp-cta-text)]" data-testid="section-cta">
+          <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-12 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:py-20">
+            <div><h2 className={H2}>{str(b.props.headline)}</h2>{str(b.props.subline) && <p className="mt-2 max-w-[55ch] text-[1.05rem] leading-relaxed">{str(b.props.subline)}</p>}</div>
+            <LinkedCta where="final-cta" className="flex min-h-[52px] shrink-0 items-center justify-center rounded-[var(--lp-radius-btn)] bg-[var(--lp-ink)] px-8 py-2 text-center font-heading text-[1.1rem] font-bold text-white transition hover:brightness-125" />
+          </div>
+        </section>
+      ) : (
         <CampaignSection key={b.id} block={b} index={i} locale={locale} bookingHref={bookingHref} bookable={bookable} offered={offered} offer={offer} render={renderOther} />
       ))}
-      {ctaLabel && dp.stickyCta !== false && (
+      {linked ? linked.available && dp.stickyCta !== false && (
+        <>
+          <div aria-hidden className="h-[76px] lg:hidden" />
+          <StickyCta><LinkedCta where="sticky" className={CTA} /></StickyCta>
+        </>
+      ) : ctaLabel && dp.stickyCta !== false && (
         <>
           <div aria-hidden className="h-[76px] lg:hidden" />
           <StickyCta>
@@ -177,8 +203,10 @@ export function CampaignLanding({ page, locale, hub, carry, fallbackHref, render
       )}
     </div>
   );
+  return linked ? <LinkedProvider data={linked} locale={locale} carry={carry}>{body}</LinkedProvider> : body;
 }
 
+const serverNow = () => Date.now();
 const CTA = "flex h-[52px] w-full items-center justify-center gap-2.5 rounded-[var(--lp-radius-btn,14px)] bg-[var(--lp-cta,#FFD02A)] px-6 font-heading text-[1.1rem] font-bold text-[var(--lp-cta-text,#13102E)] transition hover:brightness-95 active:scale-[0.99]";
 /** Price panels side by side on wide screens, by number of packages. */
 const COLUMNS: Record<number, string> = { 1: "lg:max-w-[420px]", 2: "lg:grid-cols-2", 3: "lg:grid-cols-[1fr_1.15fr_1fr]", 4: "sm:grid-cols-2 lg:grid-cols-4" };

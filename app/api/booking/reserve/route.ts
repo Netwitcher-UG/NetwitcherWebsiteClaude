@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { NextRequest } from "next/server";
 import { hubBookingCall, visitorIp } from "@/lib/hub";
+import { adConsent } from "@/lib/ad-consent";
 import { sanitizeAttribution } from "@/lib/attribution";
 import { forbidden, rateLimited, sameOrigin, tooMany } from "@/lib/booking-guard";
 
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
   // Campaign labels only; re-validated here and again in the Hub. Never affects price or availability.
   const attribution = sanitizeAttribution(b.attribution);
   const language = b.language === "ar" ? "ar" : b.language === "en" ? "en" : "de";
-  const res = await hubBookingCall("reservations", { method: "POST", ip, body: { service, ...(pkg ? { package: pkg } : {}), start: new Date(start).toISOString(), ...(expectedGross ? { expectedGross } : {}), language, customer, ...(attribution ? { attribution } : {}) } });
+  const res = await hubBookingCall("reservations", { method: "POST", ip, body: { service, ...(pkg ? { package: pkg } : {}), start: new Date(start).toISOString(), ...(expectedGross ? { expectedGross } : {}), language, customer, adConsent: adConsent(request, b) ?? undefined, ...(attribution ? { attribution } : {}) } });
   // The visitor saw an outdated price: drop the cached catalogue so the page shows the current one.
   if (res.status === 409 && ((await res.clone().json()) as { error?: string }).error === "price_changed") revalidateTag("hub-catalog");
   return res;

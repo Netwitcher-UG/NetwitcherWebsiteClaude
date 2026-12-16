@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
+import { SiteConsent } from "@/components/SiteConsent";
 import { site } from "@/lib/site";
 import { de as t } from "@/lib/i18n/dictionary";
 import "../globals.css";
@@ -33,6 +34,9 @@ const nunito = localFont({
   weight: "300 800",
   display: "swap",
 });
+
+// The measurement settings come from the Hub: static pages have to notice a change there, also when it was unreachable during the build.
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -120,6 +124,7 @@ export default function RootLayout({
         <Header locale="de" />
         <main id="main">{children}</main>
         <Footer locale="de" />
+        <SiteConsent locale="de" />
         <WhatsAppButton locale="de" />
       </body>
     </html>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Offer, Pricing, SpLocale } from "@/lib/service-pages";
 import { dayLong, isCalendar, isQuote, offerLine, price, rate, spText, timeOf, type T } from "@/lib/service-text";
 import { Details } from "./details";
-import { offersFor, useFlow } from "./flow";
+import { offersFor, PlaceSwitch, useFlow } from "./flow";
 import { Icon } from "./icons";
 import { SlotPicker, type SlotAnswer } from "./slots";
 import { track } from "./track";
@@ -31,7 +31,7 @@ export function FlowView() {
   const { page, mode, choice, setChoice, group, setGroup, preview, scope, setScope } = f;
   const locale = page.locale;
   const t = useMemo(() => spText(locale), [locale]);
-  const offers = offersFor(page, page.groups.length ? group : null);
+  const offers = offersFor(page, page.groups.length ? group : null, f.place);
   const offer = offers.find((o) => o.alias === choice.alias) ?? null;
   const [extras, setExtras] = useState<string[]>([]);
   const [slotMode, setSlotMode] = useState<"INSTANT" | "REQUEST">("INSTANT");
@@ -69,13 +69,13 @@ export function FlowView() {
     setChoice({ alias: a });
     setProblem(null);
     setNotice(null);
-    track("package_selected", { packageAlias: a });
+    track("package_selected", { packageAlias: a, location: offers.find((o) => o.alias === a)?.location });
   };
   const pickTime = (start: string | null, dropped?: boolean) => {
     setChoice({ start });
     setProblem(null);
     setNotice(dropped ? t("timeDropped") : null);
-    if (start) track("slot_selected", { packageAlias: alias });
+    if (start) track("slot_selected", { packageAlias: alias, location: offer?.location });
   };
 
   const next = () => {
@@ -128,6 +128,7 @@ export function FlowView() {
 
       <div className="sp-choose" hidden={step !== "choose"}>
         <div className="sp-col">
+          <PlaceSwitch legend={t("place")} labels={{ STUDIO: t("placeSTUDIO"), CUSTOMER_SITE: t("placeCUSTOMER_SITE") }} name="sp-flow-place" />
           {page.groups.length > 0 && (
             <fieldset className="sp-switch">
               <legend className="sr">{t("choosePackage")}</legend>
@@ -178,7 +179,7 @@ export function FlowView() {
               </legend>
               <div className="sp-options">
                 {offers.map((o) => (
-                  <OfferOption key={o.alias} o={o} on={o.alias === choice.alias} pick={() => chooseOffer(o.alias)} line={offerLine(o, page.booking?.locationType, locale, 1)} t={t} locale={locale} />
+                  <OfferOption key={o.alias} o={o} on={o.alias === choice.alias} pick={() => chooseOffer(o.alias)} line={offerLine(o, o.location ?? undefined, locale, 1)} t={t} locale={locale} />
                 ))}
               </div>
               {error("package")}
@@ -225,7 +226,8 @@ export function FlowView() {
                 t={t}
                 title={timeTitle}
                 onMode={setSlotMode}
-                notice={notice}
+                notice={notice ?? (f.placeNotice ? t("placeChanged") : null)}
+                minutes={offer.durationMinutes ? offer.durationMinutes + chosenExtras.reduce((n, e) => n + e.minutes, 0) : null}
                 onLoaded={() => track("availability_view", { packageAlias: alias, once: true })}
                 onEmpty={() => track("no_slots", { packageAlias: alias })}
               />
@@ -253,7 +255,7 @@ export function FlowView() {
                 {dayLong(choice.start, locale)}{locale === "ar" ? "، " : ", "}
                 <bdi dir="ltr">
                   {timeOf(choice.start)}
-                  {offer.durationMinutes ? ` – ${timeOf(new Date(Date.parse(choice.start) + offer.durationMinutes * 60000).toISOString())}` : ""}
+                  {offer.durationMinutes ? ` – ${timeOf(new Date(Date.parse(choice.start) + (offer.durationMinutes + chosenExtras.reduce((n, e) => n + e.minutes, 0)) * 60000).toISOString())}` : ""}
                 </bdi>{" "}
                 <small>{t("berlinTime")}</small>
               </p>
@@ -276,9 +278,9 @@ export function FlowView() {
           total={total}
           kindOfSale={pays ? "pay" : free ? "free" : quote ? "quote" : "request"}
           heading={heading}
-          onSlotTaken={() => {
+          onSlotTaken={(why) => {
             setChoice({ start: null });
-            setNotice(t("timeGone"));
+            setNotice(t(why));
             setRound((n) => n + 1);
             f.back();
           }}

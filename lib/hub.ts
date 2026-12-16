@@ -1,3 +1,5 @@
+import { currentOffer, placed, stillOpen, type CampaignData } from "@/lib/service-pages";
+
 /**
  * Witcher Hub — server-side client for the website.
  *
@@ -155,7 +157,21 @@ export type HubLandingPage = {
   published: boolean;
   seo: { title: string; description: string; ogImage: string; noindex: boolean };
   blocks: HubBlock[];
+  /** Set when the campaign advertises a published service; null for campaigns that still use the older catalogue. */
+  campaign: CampaignData | null;
 };
+
+function campaignOf(raw: unknown): CampaignData | null {
+  const c = raw as Partial<CampaignData> | null;
+  if (!c || typeof c.service !== "string" || !/^[a-z0-9-]{2,60}$/.test(c.service) || !Array.isArray(c.offers)) return null;
+  const now = Date.now();
+  const offers = c.offers.map((o) => placed(currentOffer(o, now), null)).filter((o) => stillOpen(o, now));
+  const locations = (c.locations ?? []).filter((l) => offers.some((o) => o.location === l));
+  return {
+    service: c.service, serviceName: c.serviceName ?? "", version: c.version ?? null, locations, location: c.location && locations.includes(c.location) ? c.location : (locations[0] ?? null), offers,
+    sameBudget: (c.sameBudget ?? []).filter((b) => offers.some((o) => o.alias === b.studio) && offers.some((o) => o.alias === b.onSite)), mode: c.mode ?? "request", ended: c.ended ?? null, available: offers.length > 0,
+  };
+}
 
 /**
  * One landing page. Published pages are cached for a minute, so a publish or
@@ -185,6 +201,7 @@ export async function getHubLandingPage(slug: string, preview?: string | null): 
       preview: Boolean(p.preview),
       published: Boolean(p.published),
       seo: { title: String(seo.title ?? ""), description: String(seo.description ?? ""), ogImage: String(seo.ogImage ?? ""), noindex: Boolean(seo.noindex) },
+      campaign: campaignOf((p as { campaign?: unknown }).campaign),
       blocks: p.blocks.filter((b): b is HubBlock => !!b && typeof b === "object" && typeof (b as HubBlock).type === "string" && typeof (b as HubBlock).id === "string" && !!(b as HubBlock).props),
     };
   } catch {

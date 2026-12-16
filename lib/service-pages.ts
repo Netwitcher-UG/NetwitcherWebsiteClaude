@@ -13,6 +13,16 @@ export type Offer = {
   alias: string; key: string; group: string | null; flow: Flow; name: string; summary: string; deliverables: string[]; exclusions: string[]; count: number | null; durationMinutes: number | null;
   priceMode: "FIXED" | "FROM" | "QUOTE"; monthly: boolean; paymentMode: string; pricing: Pricing | null; sale: { endsAt: string; regular: Pricing } | null; savingPercent: number | null;
   credits: Record<string, number> | null; revisions: number | null; deliveryDays: number | null; minTermMonths: number | null; cancelNoticeDays: number | null; needsReview: boolean; highlighted: boolean;
+  /** Where this offer takes place. The Hub checks it again when somebody books. */
+  location: Place | null; scope: string | null; bookable: boolean; payNow: boolean; campaign: { label: string; endsAt: string | null } | null;
+};
+export type Place = "STUDIO" | "CUSTOMER_SITE" | "ONLINE";
+export type SameBudget = { net: string; studio: string; onSite: string };
+export type EndedOffer = { label: string; endedAt: string | null } | null;
+/** What a campaign page inherits from the service it advertises. */
+export type CampaignData = {
+  service: string; serviceName: string; version: number | null; location: Place | null; locations: Place[]; offers: Offer[]; sameBudget: SameBudget[];
+  mode: "pay" | "request" | "free"; ended: EndedOffer; available: boolean;
 };
 export type GalleryItem = { id: string; kind: "video" | "image"; src: string; poster: string | null; alt: string; caption: string };
 export type Scope = { id: string; label: string; multiple: boolean; options: { value: string; label: string }[] };
@@ -26,9 +36,10 @@ export type ServicePageData = {
   demo: string; demoTitle: string; demoNote: string; sections: SectionKey[]; included: string[]; excluded: string[]; steps: { title: string; text: string }[]; fit: string[]; faqs: { id: string; q: string; a: string }[];
   reviews: { id?: string; name: string; text: string; source?: string }[]; extras: Extra[]; scope: Scope[]; allowFiles: boolean; closingTitle: string; closingText: string; seoTitle: string; seoDescription: string; shareImage: string | null;
   offers: Offer[]; booking: { bookable: boolean; locationType: "STUDIO" | "CUSTOMER_SITE" | "ONLINE"; allowPhone: boolean; defaultDurationMinutes: number; selfServiceHours: number | null } | null; experiments: Experiment[];
+  locations: Place[]; sameBudget: SameBudget[]; endedOffer: EndedOffer;
 };
 export type ServiceRef = { slug: string; locales: SpLocale[]; updatedAt: string | null; name: Partial<Record<SpLocale, string>> };
-export type Tracking = { meta: string | null; tiktok: string | null; ga4: string | null };
+export type Tracking = { meta: string | null; tiktok: string | null; ga4: string | null; ga4Server?: boolean };
 
 export const SP_LIST_TAG = "service-pages";
 export const spTag = (slug: string) => `service-page:${slug}`;
@@ -72,14 +83,21 @@ export const getServiceList = cache(async (): Promise<{ pages: ServiceRef[]; tra
 export class HubUnavailable extends Error {}
 
 /** An offer can end while a cached copy still carries it: from then on the regular price counts here as well. */
-const currentOffer = (o: Offer, now: number): Offer => (o.sale && Date.parse(o.sale.endsAt) <= now ? { ...o, pricing: o.sale.regular, sale: null, savingPercent: null } : o);
+export const currentOffer = (o: Offer, now: number): Offer => (o.sale && Date.parse(o.sale.endsAt) <= now ? { ...o, pricing: o.sale.regular, sale: null, savingPercent: null } : o);
+/** A campaign offer is gone with its last day, also from a cached copy. */
+export const stillOpen = (o: Offer, now: number) => !o.campaign?.endsAt || Date.parse(o.campaign.endsAt) > now;
+/** A Hub that does not send places per offer yet means the one place of the service. */
+export const placed = (o: Offer, booking: { locationType: Place; bookable: boolean } | null): Offer => ({ ...o, location: o.location ?? booking?.locationType ?? null, scope: o.scope ?? null, bookable: o.bookable ?? Boolean(booking?.bookable), payNow: o.payNow ?? false, campaign: o.campaign ?? null });
 
-export const getServicePage = cache(async (slug: string, locale: SpLocale, industry: string, preview: string): Promise<ServicePageData | null> => {
+export const getServicePage = cache(async (slug: string, locale: SpLocale, industry: string, preview: string, offer = ""): Promise<ServicePageData | null> => {
   if (!SLUG.test(slug)) return null;
-  const query = new URLSearchParams({ locale, ...(industry ? { industry } : {}), ...(preview ? { preview } : {}) });
+  const query = new URLSearchParams({ locale, ...(industry ? { industry } : {}), ...(preview ? { preview } : {}), ...(offer ? { offer } : {}) });
   const r = await spHub(`service-pages/${slug}`, { query, ...(preview ? {} : { next: { revalidate: 300, tags: [spTag(slug)] } }) });
   if (r?.status === 404) return null;
   if (!r?.ok) throw new HubUnavailable();
   const d = (await r.json()) as { page?: ServicePageData };
-  return d.page ? { ...d.page, offers: d.page.offers.map((o) => currentOffer(o, Date.now())) } : null;
+  if (!d.page) return null;
+  const page = d.page;
+  const now = Date.now();
+  return { ...page, locations: page.locations ?? [], sameBudget: page.sameBudget ?? [], endedOffer: page.endedOffer ?? null, offers: page.offers.map((o) => placed(currentOffer(o, now), page.booking)).filter((o) => stillOpen(o, now)) };
 });

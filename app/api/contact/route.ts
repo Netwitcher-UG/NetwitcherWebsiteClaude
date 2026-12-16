@@ -4,6 +4,7 @@ import { sendGraphMail, getGraphToken, verifyMailboxExists } from "@/lib/graph-m
 import { internalInquiryEmailHtml, customerConfirmationEmailHtml } from "@/lib/inquiry-email";
 import { logContact, logContactError } from "@/lib/contact-logger";
 import { hubBookingCall, hubConfigured } from "@/lib/hub";
+import { adConsent } from "@/lib/ad-consent";
 import { sanitizeAttribution } from "@/lib/attribution";
 
 /**
@@ -209,14 +210,17 @@ export async function POST(request: NextRequest) {
 
     // Lead im Hub-CRM: best effort. Die E-Mail ist bereits zugestellt; fällt der
     // Hub aus, geht keine Anfrage verloren. Doppelte Anfragen führt der Hub zusammen.
+    let conversion: unknown = null;
     if (hubConfigured()) {
       const sourcePage = typeof body.sourcePage === "string" && body.sourcePage.startsWith("/") ? body.sourcePage.slice(0, 300) : undefined;
       const res = await hubBookingCall("inquiries", {
         method: "POST",
         ip,
-        body: { name, email, company: company || undefined, phone: phone || undefined, topic: topic.label, timing: timing?.label, message, language: locale, sourcePage, attribution: sanitizeAttribution(body.attribution) },
+        body: { name, email, company: company || undefined, phone: phone || undefined, topic: topic.label, timing: timing?.label, message, language: locale, sourcePage, attribution: sanitizeAttribution(body.attribution), adConsent: adConsent(request, body as Record<string, unknown>) ?? undefined },
       });
-      if (!res.ok) logContactError(`[contact] hub lead not created: HTTP ${res.status}`);
+      // Measured only when the lead really exists; the e-mail alone has no id to count by.
+      if (res.ok) conversion = ((await res.json().catch(() => null)) as { conversion?: unknown } | null)?.conversion ?? null;
+      else logContactError(`[contact] hub lead not created: HTTP ${res.status}`);
     }
 
     // Bestätigung an den Kunden: best effort. Ein Fehler hier darf die
@@ -237,7 +241,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, conversion });
   } catch (error) {
     logContactError(`[contact] submission failed: ${error instanceof Error ? error.message : "unknown error"}`);
     return NextResponse.json({ ok: false, error: "send_failed" }, { status: 502 });

@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { attributionFromParams } from "@/lib/attribution";
 import { track } from "@/lib/track";
+import { adConversion, consentFields } from "@/components/service/consent";
 
 type Field = { key: string; label: string; required: boolean; options: string[] };
 const TYPES: Record<string, string> = { email: "email", phone: "tel", website: "url" };
@@ -28,10 +29,11 @@ export function LandingForm({ slug, formKey, locale, headline, subline, fields, 
     setState("sending");
     const form = new FormData(e.currentTarget);
     const data = Object.fromEntries(fields.map((f) => [f.key, String(form.get(f.key) ?? "")]));
-    const res = await fetch("/api/landing/form", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, formKey, data, consentGiven: true, consentText, newsletterOptIn: Boolean(newsletterConsentText) && newsletter, language: locale, website_url: String(form.get("website_url") ?? ""), attribution: attributionFromParams(new URLSearchParams(window.location.search)) }) }).catch(() => null);
+    const res = await fetch("/api/landing/form", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, formKey, data, consentGiven: true, consentText, newsletterOptIn: Boolean(newsletterConsentText) && newsletter, language: locale, website_url: String(form.get("website_url") ?? ""), ...consentFields(), attribution: attributionFromParams(new URLSearchParams(window.location.search)) }) }).catch(() => null);
     const body = res ? await res.json().catch(() => ({})) : {};
     if (res?.ok && body.ok) {
       track("consultation_submitted", { landingPage: slug });
+      adConversion(body.conversion);
       setState("sent");
     } else setState(res?.status === 429 ? "tooMany" : "error");
   }

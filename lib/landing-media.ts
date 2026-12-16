@@ -1,5 +1,7 @@
 /** Media helpers shared by server and client landing components. */
-export type Media = { src: string; poster?: string; title?: string; orientation?: "vertical" | "horizontal" };
+export type Media = { src: string; poster?: string; title?: string; orientation?: "vertical" | "horizontal"; captions?: string };
+/** Subtitles only from this website: a browser refuses them from elsewhere, and the spoken text stays under our control. */
+export const captionsOf = (src: unknown): string | undefined => (typeof src === "string" && /^\/(?!\/)[^\s?#]+\.vtt$/.test(src) ? src : undefined);
 
 /** https or a path on this site; anything else is never rendered. */
 export const safeMedia = (src: unknown): src is string => typeof src === "string" && (/^https:\/\/[^\s]+$/.test(src) || /^\/(?!\/)[^\s]*$/.test(src));
