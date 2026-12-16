@@ -11,7 +11,7 @@ import { newKey, track, visitFields } from "./track";
 
 type Form = { name: string; email: string; phone: string; company: string; address: string; note: string; business: boolean; legal: boolean; phoneCall: boolean; trap: string };
 // Kept while the visitor moves between the steps; gone with the tab.
-let draft: Form = { name: "", email: "", phone: "", company: "", address: "", note: "", business: true, legal: false, phoneCall: false, trap: "" };
+let draft: Form = { name: "", email: "", phone: "", company: "", address: "", note: "", business: true, legal: false, phoneCall: true, trap: "" };
 
 type Answer = { ok: boolean; error?: string; fields?: string[]; token?: string | null; status?: string; url?: string; test?: boolean };
 const PHONE = /^[+0-9 ()/.-]{6,40}$/;
@@ -145,8 +145,8 @@ export function Details({ kind, offer, extras, total, kindOfSale, heading, onSlo
             value={v.phoneCall ? "PHONE" : "MEET"}
             onChange={(x) => set({ phoneCall: x === "PHONE" })}
             options={[
-              ["MEET", t("meet"), "video"],
               ["PHONE", t("byPhone"), "phone"],
+              ["MEET", t("meet"), "video"],
             ]}
           />
         )}
