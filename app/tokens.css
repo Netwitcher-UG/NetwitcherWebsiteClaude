@@ -1,0 +1,86 @@
+/* ------------------------------------------------------------------
+   Netwitcher design tokens. The one source for every root layout:
+   homepage, landing pages, service pages, booking and personal pages.
+   Plain CSS on purpose, so pages without Tailwind can use them too.
+   The brand colours are the exact values of the logo file
+   (public/brand/star.svg). globals.css repeats them in @theme because
+   Tailwind needs literal values there; scripts/design.test.mjs fails
+   when the two ever differ. Rules and examples: DESIGN.md
+   ------------------------------------------------------------------ */
+:root {
+  /* Brand */
+  --nw-violet: #8b5cf6;
+  --nw-mint: #2ee6c8;
+  --nw-sky: #0fb9f2;
+  --nw-pink: #f468a8;
+  --nw-sun: #f5d33d;
+
+  /* Surfaces */
+  --nw-paper: #faf8ff;
+  --nw-paper-2: #f2eeff;
+  --nw-paper-3: #e9e3ff;
+  --nw-card: #ffffff;
+  --nw-deep: #1c0d3f;
+  --nw-deep-2: #2a1560;
+
+  /* Text and lines */
+  --nw-ink: #150a33;
+  --nw-ink-2: #3a2f5c;
+  --nw-ink-3: #6b6191;
+  --nw-line: rgba(21, 10, 51, 0.1);
+  --nw-line-2: rgba(21, 10, 51, 0.06);
+  /* Edge of something you can press or type in: 3:1 on white. */
+  --nw-edge: #8f87ad;
+
+  /* Meaning. Ink = the one action. Violet = chosen. Sun = an offer. */
+  --nw-action: var(--nw-ink);
+  --nw-action-hover: var(--nw-deep-2);
+  --nw-action-text: #ffffff;
+  --nw-chosen: #6d35dd;
+  --nw-chosen-ink: #5626bb;
+  --nw-chosen-fill: #f2eeff;
+  --nw-offer: var(--nw-sun);
+  --nw-offer-text: var(--nw-ink);
+  --nw-danger: #b3123f;
+  --nw-danger-fill: #fdecf1;
+  --nw-ok: #0b7a47;
+  --nw-ok-fill: #dcf5e8;
+  --nw-focus: #6d35dd;
+
+  /* Shape */
+  --nw-r-card: 28px;
+  --nw-r-inner: 18px;
+  --nw-r-field: 14px;
+  --nw-r-pill: 999px;
+  --nw-tap: 44px;
+  --nw-shadow-soft: 0 8px 30px -12px rgba(21, 10, 51, 0.18);
+  --nw-shadow-lift: 0 24px 60px -24px rgba(21, 10, 51, 0.28);
+
+  /* Width and rhythm */
+  --nw-chrome: 1500px;
+  --nw-wide: 1240px;
+  --nw-gut: 16px;
+  --nw-section: 72px;
+
+  /* Motion: press, control, component, section */
+  --nw-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --nw-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --nw-t-press: 140ms;
+  --nw-t-control: 180ms;
+  --nw-t-part: 260ms;
+  --nw-t-section: 450ms;
+
+  /* Type: each root layout loads its own cuts of the same families. */
+  --nw-head: var(--font-oxanium), system-ui, sans-serif;
+  --nw-body: var(--font-nunito), system-ui, sans-serif;
+}
+[dir="rtl"] {
+  --nw-head: var(--font-cairo-ar), var(--font-cairo-latin), "Segoe UI", system-ui, sans-serif;
+  --nw-body: var(--font-tajawal-ar), var(--font-tajawal-latin), "Segoe UI", system-ui, sans-serif;
+}
+@media (min-width: 640px) {
+  :root { --nw-gut: 24px; }
+}
+@media (min-width: 1024px) {
+  :root { --nw-gut: 32px; --nw-section: 112px; }
+}

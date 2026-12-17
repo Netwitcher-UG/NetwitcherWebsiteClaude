@@ -26,7 +26,7 @@ export async function PackageSection({ slug, locale, service: given, id = "paket
   return (
     <section id={id} className="scroll-mt-24 py-20 md:py-28" aria-label={c.title}>
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <SectionHeading eyebrow={c.eyebrow} eyebrowColor="text-violet" title={c.title} intro={bookable ? c.intro : undefined} />
+        <SectionHeading eyebrow={c.eyebrow} eyebrowColor="text-violet-ink" title={c.title} intro={bookable ? c.intro : undefined} />
         <div className={`mx-auto mt-14 grid max-w-6xl gap-6 ${service.packages.length >= 3 ? "lg:grid-cols-3" : "md:grid-cols-2"} ${service.packages.length === 1 ? "max-w-md md:grid-cols-1" : ""}`}>
           {service.packages.map((p, i) => {
             const priced = Number(p.pricing.gross) > 0;
@@ -40,7 +40,7 @@ export async function PackageSection({ slug, locale, service: given, id = "paket
                   {pick(p.description, locale) && <p className="mt-4 text-sm leading-relaxed text-ink-3">{pick(p.description, locale)}</p>}
                   <ul className="mt-5 space-y-2 text-sm">
                     {p.deliverables.map((d, k) => (
-                      <li key={k} className="flex gap-2.5"><span aria-hidden="true" className="text-violet">✓</span>{pick(d, locale)}</li>
+                      <li key={k} className="flex gap-2.5"><span aria-hidden="true" className="text-violet-ink">✓</span>{pick(d, locale)}</li>
                     ))}
                     {p.durationMinutes && <li className="flex gap-2.5 text-ink-3"><span aria-hidden="true">·</span>{t.duration(p.durationMinutes)}</li>}
                     {p.revisions !== null && p.revisions > 0 && <li className="flex gap-2.5 text-ink-3"><span aria-hidden="true">·</span>{t.revisions(p.revisions)}</li>}

@@ -1,7 +1,7 @@
 "use client";
 
 import { attributionFromParams, type Attribution } from "@/lib/attribution";
-import { adStep } from "./consent";
+import { adStep, type AdStep } from "./consent";
 import type { SpLocale } from "@/lib/service-pages";
 
 /**
@@ -10,9 +10,11 @@ import type { SpLocale } from "@/lib/service-pages";
  * separate matter and need the visitor's yes (see consent.ts).
  */
 export type VisitContext = { slug: string; locale: SpLocale; industry: string; linkPackage: string | null; version: number | null; preview: string; experiment: { key: string; variant: string } | null };
-export type VisitEvent = "page_view" | "proof_play" | "offer_view" | "package_selected" | "availability_view" | "no_slots" | "slot_selected" | "form_error" | "checkout_started" | "whatsapp_click";
+export type VisitEvent = "page_view" | "proof_play" | "proof_complete" | "offer_view" | "place_selected" | "package_selected" | "booking_started" | "availability_view" | "no_slots" | "date_selected" | "slot_selected" | "details_started" | "details_completed" | "form_error" | "checkout_started" | "whatsapp_click";
 
 export type VisitPlace = "STUDIO" | "CUSTOMER_SITE" | "ONLINE" | null;
+/** The same step in the words of the advertising and analytics plan. Sent only after a yes. */
+const AD_NAME: Partial<Record<VisitEvent, AdStep>> = { page_view: "service_view", proof_play: "portfolio_video_play", proof_complete: "portfolio_video_complete", offer_view: "package_view", place_selected: "location_selected", package_selected: "package_selected", availability_view: "calendar_viewed", date_selected: "date_selected", slot_selected: "time_selected", details_started: "customer_details_started", details_completed: "customer_details_completed" };
 let visit: { id: string; context: VisitContext; attribution: Attribution | null; once: Set<string> } | null = null;
 
 const newId = () => (typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join(""));
@@ -30,13 +32,13 @@ export function startVisit(context: VisitContext) {
 export const visitFields = () => ({ journeyId: visit?.id, attribution: visit?.attribution ?? undefined });
 
 export function track(event: VisitEvent, o: { packageAlias?: string | null; detail?: string; once?: boolean; location?: VisitPlace } = {}) {
-  if (event === "package_selected") adStep("package_selected", { package: o.packageAlias, location: o.location });
-  if (event === "slot_selected") adStep("time_selected", { package: o.packageAlias, location: o.location });
-  if (!visit) return;
-  if (o.once) {
+  if (o.once && visit) {
     if (visit.once.has(event)) return;
     visit.once.add(event);
   }
+  const name = AD_NAME[event];
+  if (name) adStep(name, { package: o.packageAlias, location: o.location });
+  if (!visit) return;
   const a = visit.attribution;
   const c = visit.context;
   const w = innerWidth;

@@ -42,7 +42,7 @@ export function TrustPanel({ locale, compact = false }: { locale: Locale; compac
           </li>
         ))}
       </ul>
-      <a href={whatsappHref()} target="_blank" rel="noopener noreferrer" className="mt-5 inline-block text-sm font-bold text-violet underline underline-offset-4">{c.question}</a>
+      <a href={whatsappHref()} target="_blank" rel="noopener noreferrer" className="mt-5 inline-block text-sm font-bold text-violet-ink underline underline-offset-4">{c.question}</a>
     </div>
   );
 }

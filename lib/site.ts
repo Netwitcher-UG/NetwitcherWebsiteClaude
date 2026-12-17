@@ -12,8 +12,12 @@ export const site = {
   whatsappNumber: "4917673247186",
   city: "Berlin",
   country: "Deutschland",
+  // Registered address. Only for Impressum, AGB and Datenschutz: it has to match
+  // the commercial register, so it changes there first and here afterwards.
   street: "Kochhannstraße 6",
   zip: "10249",
+  // Where customers come to: studio and office. Footer, booking, contact, maps.
+  visit: { street: "Landsberger Allee 394", zip: "12681", city: "Berlin" },
   hrb: "HRB 256419 B",
   registerCourt: "Amtsgericht Charlottenburg",
   representative: "Mhd Anas Sadek",
@@ -26,6 +30,11 @@ export const site = {
   linkedin: "https://www.linkedin.com/company/netwitcher",
   tiktok: "https://www.tiktok.com/@netwitcher",
 } as const;
+
+/** The address customers see everywhere outside the legal pages. */
+export const visitAddress = `${site.visit.street}, ${site.visit.zip} ${site.visit.city}`;
+/** The same address for search engines (schema.org). */
+export const postalAddress = { "@type": "PostalAddress", streetAddress: site.visit.street, postalCode: site.visit.zip, addressLocality: site.visit.city, addressCountry: "DE" } as const;
 
 export const whatsappHref = (text?: string) =>
   `https://wa.me/${site.whatsappNumber}${

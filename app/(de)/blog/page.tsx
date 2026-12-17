@@ -30,7 +30,7 @@ export default function BlogPage() {
             eyebrow="Blog"
             title={
               <span className="text-4xl md:text-5xl">
-                Praxiswissen statt <span className="text-mint">Marketing-Blabla</span>
+                Praxiswissen statt <span className="text-mint-ink">Marketing-Blabla</span>
               </span>
             }
             intro="Was wir im Studio und in Kampagnen jeden Tag lernen, schreiben wir hier auf: konkret, anwendbar und ohne Verkaufsdruck."

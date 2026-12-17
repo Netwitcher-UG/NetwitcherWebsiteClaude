@@ -28,12 +28,12 @@ export default function FekraHubPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="max-w-3xl">
             <Reveal>
-              <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-sky">
+              <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-sky-ink">
                 Produkte · FekraHub
               </p>
               <h1 className="text-3xl font-extrabold leading-tight tracking-tight md:text-5xl">
                 FekraHub: Schulverwaltung,{" "}
-                <span className="text-mint">die sich selbst erklärt</span>
+                <span className="text-mint-ink">die sich selbst erklärt</span>
               </h1>
               <p className="mt-6 text-base leading-relaxed text-ink-3 md:text-lg">
                 FekraHub ist unsere selbst entwickelte Plattform für Schulen und

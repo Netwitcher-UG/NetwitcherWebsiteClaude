@@ -103,7 +103,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   if ((kind === "book" || kind === "order" || kind === "callback") && SLUG.test(id ?? "")) {
     if (rateLimited(`sp-${kind}:${ip}`, 10, 600_000)) return tooMany();
     if (b.legal !== true && kind !== "callback") return bad(["legal"]);
-    if (kind === "book") return relayOffer(id, await spHub(`service-pages/${id}/book`, { method: "POST", ip, ua, json: { ...common, package: b.package, start: b.start, extras, customer: customer(b.customer), expectedLocation: b.location === "STUDIO" || b.location === "CUSTOMER_SITE" || b.location === "ONLINE" ? b.location : undefined, meetingType: b.meetingType === "PHONE" || b.meetingType === "MEET" ? b.meetingType : undefined, expectedGross } }));
+    if (kind === "book") return relayOffer(id, await spHub(`service-pages/${id}/book`, { method: "POST", ip, ua, json: { ...common, package: b.package, start: b.start, extras, customer: customer(b.customer), idempotencyKey: str(b.idempotencyKey, 64), expectedLocation: b.location === "STUDIO" || b.location === "CUSTOMER_SITE" || b.location === "ONLINE" ? b.location : undefined, meetingType: b.meetingType === "PHONE" || b.meetingType === "MEET" ? b.meetingType : undefined, expectedGross } }));
     if (kind === "order") return relayOffer(id, await spHub(`service-pages/${id}/order`, { method: "POST", ip, ua, json: { ...common, package: b.package, extras, customer: customer(b.customer), idempotencyKey: b.idempotencyKey, scope: b.scope, expectedGross } }));
     return relay(await spHub(`service-pages/${id}/callback`, { method: "POST", ip, ua, json: { ...common, package: b.package, customer: customer(b.customer) } }));
   }

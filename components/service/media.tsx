@@ -19,7 +19,7 @@ export function HeroMedia({ hero, locale }: { hero: NonNullable<ServicePageData[
   if (playing)
     return (
       <div className="sp-poster sp-playing">
-        <video ref={video} src={hero.video} poster={hero.image} controls autoPlay playsInline aria-label={hero.alt} />
+        <video ref={video} src={hero.video} poster={hero.image} controls autoPlay playsInline onEnded={() => track("proof_complete", { detail: "hero" })} aria-label={hero.alt} />
       </div>
     );
   return (
@@ -88,7 +88,7 @@ export function Gallery({ items, locale, title }: { items: GalleryItem[]; locale
             <div className="sp-rail" ref={rail}>
               {items.map((g, i) => (
                 <figure key={g.id} data-i={i} data-shape={shape(g)}>
-                  {g.kind === "video" ? <video src={g.src} poster={g.poster || undefined} controls playsInline loop preload={Math.abs(i - at) < 2 ? "metadata" : "none"} aria-label={g.alt} /> : <div><Image src={g.src} alt={g.alt} fill sizes="94vw" /></div>}
+                  {g.kind === "video" ? <video src={g.src} poster={g.poster || undefined} controls playsInline loop onTimeUpdate={(e) => { const v = e.currentTarget; if (!v.dataset.seen && v.duration && v.currentTime / v.duration > 0.95) { v.dataset.seen = "1"; track("proof_complete", { detail: g.id }); } }} preload={Math.abs(i - at) < 2 ? "metadata" : "none"} aria-label={g.alt} /> : <div><Image src={g.src} alt={g.alt} fill sizes="94vw" /></div>}
                   <figcaption>{g.caption}</figcaption>
                 </figure>
               ))}

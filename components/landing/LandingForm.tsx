@@ -70,8 +70,8 @@ export function LandingForm({ slug, formKey, locale, headline, subline, fields, 
                 <span>{newsletterConsentText}</span>
               </label>
             )}
-            {consentError && <p className="text-sm text-pink" role="alert">{c.consentRequired}</p>}
-            {(state === "error" || state === "tooMany") && <p className="text-sm text-pink" role="alert">{state === "tooMany" ? c.tooMany : c.error}</p>}
+            {consentError && <p className="text-sm text-pink-ink" role="alert">{c.consentRequired}</p>}
+            {(state === "error" || state === "tooMany") && <p className="text-sm text-pink-ink" role="alert">{state === "tooMany" ? c.tooMany : c.error}</p>}
             <button type="submit" disabled={state === "sending"} className="rounded-full bg-ink px-6 py-3 font-heading text-sm font-bold text-white disabled:opacity-60">{state === "sending" ? c.sending : submitLabel}</button>
           </form>
         )}

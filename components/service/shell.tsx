@@ -1,62 +1,37 @@
 import type { ReactNode } from "react";
-import { BrandStar, BrandWordmark } from "@/components/brand/Logo";
+import { Footer, CompactFooter } from "@/components/Footer";
+import { Header } from "@/components/Header";
 import { getServiceList, spPath, type SpLocale } from "@/lib/service-pages";
 import { dirOf, spText } from "@/lib/service-text";
-import { site, socialLinks } from "@/lib/site";
-import { ConsentLink, Measure } from "./measure";
-import { LanguageLinks, Menu } from "./shell-live";
+import { Measure } from "./measure";
+import "../../app/tokens.css";
+import "../../app/chrome.css";
 import "./service.css";
 
 /** The English pages share the German site's other pages until those exist in English. */
 const siteBase = (locale: SpLocale) => (locale === "ar" ? "/ar" : "");
+/** A link into the booking shows the booking from the first frame, not the page for a moment. */
+const BOOKING_FIRST = `var m={"#book":1,"#package":1,"#time":1,"#details":1,"#review":1,"#callback":1}[location.hash];if(m)document.documentElement.dataset.spMode="open"`;
 
 export async function ServiceShell({ locale, fonts, children }: { locale: SpLocale; fonts: string; children: ReactNode }) {
   const t = spText(locale);
   const list = await getServiceList();
-  const base = siteBase(locale);
   const services = (list?.pages ?? []).filter((p) => p.locales.includes(locale)).map((p) => ({ href: spPath(locale, p.slug), label: p.name[locale] || p.name.de || p.slug }));
-  const locales = Object.fromEntries((list?.pages ?? []).map((p) => [p.slug, p.locales]));
+  const pages = Object.fromEntries((list?.pages ?? []).map((p) => [p.slug, p.locales]));
   const tracking = list?.tracking ?? { meta: null, tiktok: null, ga4: null };
   const tools = [tracking.meta && "Meta", tracking.tiktok && "TikTok", tracking.ga4 && "Google Analytics"].filter(Boolean) as string[];
-  const main = [
-    { href: `${base}/leistungen`, label: t("services") },
-    { href: `${base}/studio`, label: "Studio" },
-    { href: `${base}/portfolio`, label: t("work") },
-    { href: `${base}/ueber-uns`, label: t("about") },
-    { href: `${base}/kontakt`, label: t("contact") },
-  ];
+  // German and Arabic show the same menu as the rest of the site; in English only the service pages exist.
+  const menu = locale === "en" && services.length ? services : undefined;
   return (
-    <html lang={locale} dir={dirOf(locale)} className={fonts}>
+    <html lang={locale} dir={dirOf(locale)} className={fonts} suppressHydrationWarning>
       <body className="sp">
+        <script dangerouslySetInnerHTML={{ __html: BOOKING_FIRST }} />
         <a href="#main" className="sp-skip">{t("skip")}</a>
-        <header className="sp-top-bar">
-          <a href={base || "/"} className="sp-logo" aria-label={`Netwitcher, ${t("home")}`}><BrandStar size={36} /><BrandWordmark height={15} /></a>
-          <nav className="sp-nav" aria-label={t("menu")}>{main.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}</nav>
-          <LanguageLinks locale={locale} locales={locales} label={t("languages")} className="sp-lang sp-lang-bar" />
-          <Menu labels={{ menu: t("menu"), close: t("close") }}>
-            <nav aria-label={t("menu")}>
-              <ul className="sp-menu-main">{main.map((l) => <li key={l.href}><a href={l.href}>{l.label}</a></li>)}</ul>
-              {services.length > 0 && <><h2>{t("services")}</h2><ul className="sp-menu-services">{services.map((l) => <li key={l.href}><a href={l.href}>{l.label}</a></li>)}</ul></>}
-            </nav>
-            <LanguageLinks locale={locale} locales={locales} label={t("languages")} className="sp-lang" />
-          </Menu>
-        </header>
+        <Header locale={locale} flow services={menu} pages={pages} />
         <main id="main">{children}</main>
-        <footer className="sp-foot">
-          <div>
-            <p className="sp-logo"><BrandStar size={34} /><BrandWordmark height={14} /></p>
-            <address>{site.legalName}<br />{site.street}, {site.zip} {site.city}<br /><a href={site.phoneHref}><bdi dir="ltr">{site.phone}</bdi></a><br /><a href={`mailto:${site.email}`}><bdi dir="ltr">{site.email}</bdi></a></address>
-          </div>
-          {services.length > 0 && <nav aria-label={t("services")}><h2>{t("services")}</h2><ul className="sp-foot-services">{services.map((l) => <li key={l.href}><a href={l.href}>{l.label}</a></li>)}</ul></nav>}
-          <nav aria-label="Netwitcher"><h2>Netwitcher</h2><ul>
-            <li><a href={`${base}/impressum`}>{t("imprint")}</a></li>
-            <li><a href={`${base}/datenschutz`}>{t("privacy")}</a></li>
-            <li><a href={`${base}/agb`}>{t("terms")}</a></li>
-            {tools.length > 0 && <li><ConsentLink>{t("cookies")}</ConsentLink></li>}
-            {socialLinks.filter((s) => s.id !== "whatsapp").map((s) => <li key={s.id}><a href={s.href} target="_blank" rel="noopener noreferrer">{{ facebook: "Facebook", tiktok: "TikTok", instagram: "Instagram", whatsapp: "" }[s.id]}</a></li>)}
-          </ul></nav>
-        </footer>
-        {tools.length > 0 && <Measure tracking={tracking} text={{ title: t("consentTitle"), text: t("consentText", { tools: tools.join(", ") }), yes: t("consentYes"), no: t("consentNo"), now: t("consentNow"), on: t("consentOn"), off: t("consentOff"), privacy: t("privacy") }} privacyHref={`${base}/datenschutz`} />}
+        <Footer locale={locale} services={menu} />
+        <CompactFooter locale={locale} className="nw-footer-booking" />
+        {tools.length > 0 && <Measure tracking={tracking} text={{ title: t("consentTitle"), text: t("consentText", { tools: tools.join(", ") }), yes: t("consentYes"), no: t("consentNo"), now: t("consentNow"), on: t("consentOn"), off: t("consentOff"), privacy: t("privacy") }} privacyHref={`${siteBase(locale)}/datenschutz`} />}
       </body>
     </html>
   );

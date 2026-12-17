@@ -12,7 +12,7 @@ import { getHubService } from "@/lib/hub";
 import { bookingHref } from "@/lib/booking-links";
 import { ServiceIcon } from "@/components/icons";
 import { leistungenServices, getService } from "@/lib/services";
-import { site } from "@/lib/site";
+import { postalAddress, site } from "@/lib/site";
 
 // Packages come from Witcher Hub: refresh every 5 minutes.
 export const revalidate = 300;
@@ -65,7 +65,7 @@ export default async function ServicePage({
     provider: {
       "@type": "ProfessionalService",
       name: site.name,
-      address: { "@type": "PostalAddress", addressLocality: site.city, addressCountry: "DE" },
+      address: postalAddress,
     },
     areaServed: "Berlin",
   };

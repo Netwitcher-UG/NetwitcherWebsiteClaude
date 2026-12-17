@@ -15,6 +15,7 @@ export type TrackEvent =
   | "checkout_started"
   | "consultation_submitted"
   | "video_played"
+  | "video_completed"
   | "portfolio_viewed"
   | "booking_cta_clicked"
   | "availability_viewed"

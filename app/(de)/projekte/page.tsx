@@ -22,7 +22,7 @@ export default function ProjektePage() {
             eyebrow="Projekte & Case Studies"
             title={
               <span className="text-4xl md:text-5xl">
-                Arbeit, die man <span className="text-mint">messen kann</span>
+                Arbeit, die man <span className="text-mint-ink">messen kann</span>
               </span>
             }
             intro="Sechs Branchen, sechs typische Ausgangslagen, sechs Wege zum Ergebnis. Die Cases zeigen, wie wir denken und arbeiten. Konkrete Kundennamen und Kennzahlen ergänzen wir nach Freigabe unserer Kunden."

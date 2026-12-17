@@ -130,7 +130,7 @@ export function HeadTurn({
       while (active < 4 && queue.length && !cancelled) {
         const i = queue.shift()!;
         active++;
-        fetch(`${base}/${width}/${String(i).padStart(2, "0")}.webp`)
+        fetch(`${base}/${width}/${String(i).padStart(2, "0")}.webp`, { priority: "low" } as RequestInit)
           .then((r) => r.blob())
           .then((blob) => createImageBitmap(blob))
           .then((bmp) => {
@@ -146,10 +146,25 @@ export function HeadTurn({
           });
       }
     };
-    pump();
+    // The page comes first: the 1.6 MB sequence starts after it, with the first mouse movement or a moment later.
+    let idle = 0;
+    const start = () => {
+      window.clearTimeout(idle);
+      window.removeEventListener("pointermove", start);
+      pump();
+    };
+    const begin = () => {
+      idle = window.setTimeout(start, 2500);
+      window.addEventListener("pointermove", start, { passive: true });
+    };
+    if (document.readyState === "complete") begin();
+    else window.addEventListener("load", begin, { once: true });
 
     return () => {
       cancelled = true;
+      window.clearTimeout(idle);
+      window.removeEventListener("load", begin);
+      window.removeEventListener("pointermove", start);
       ro.disconnect();
       cancelAnimationFrame(raf.current);
       raf.current = 0;

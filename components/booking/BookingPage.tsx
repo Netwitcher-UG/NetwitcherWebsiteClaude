@@ -44,7 +44,7 @@ export async function BookingPage({ locale, searchParams }: { locale: Locale; se
   return (
     <section className="pt-32 pb-24 md:pt-40">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <p className="mb-3 font-heading text-xs font-medium uppercase tracking-[0.25em] text-violet">{t.pageTitle}</p>
+        <p className="mb-3 font-heading text-xs font-medium uppercase tracking-[0.25em] text-violet-ink">{t.pageTitle}</p>
         <h1 className="mb-10 text-3xl font-extrabold tracking-tight md:text-4xl">{service ? pick(service.name, locale) : t.pageTitle}</h1>
         {choices.length > 1 ? (
           <BookingChooser locale={locale} services={choices} />

@@ -62,7 +62,7 @@ export default async function BlogPostPageAr({
               <span aria-hidden="true"> / </span>
               <Link href="/ar/blog" className="hover:text-ink">المدونة</Link>
             </nav>
-            <p className="mb-4 font-heading text-xs font-bold uppercase tracking-[0.25em] text-mint">
+            <p className="mb-4 font-heading text-xs font-bold uppercase tracking-[0.25em] text-mint-ink">
               {post.category}
             </p>
             <h1 className="text-3xl font-extrabold leading-tight tracking-tight md:text-4xl">

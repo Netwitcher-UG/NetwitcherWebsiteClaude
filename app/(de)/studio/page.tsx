@@ -45,7 +45,7 @@ export default async function StudioPage() {
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6">
           <div className="grid items-center gap-12 lg:grid-cols-2">
             <Reveal>
-              <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-pink">
+              <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-pink-ink">
                 {studio.hero.eyebrow} · Studio Berlin
               </p>
               <h1 className="text-3xl font-extrabold leading-tight tracking-tight md:text-5xl">
@@ -93,10 +93,10 @@ export default async function StudioPage() {
       <section className="py-20 md:py-28">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <SectionHeading
-            eyebrowColor="text-pink"
+            eyebrowColor="text-pink-ink"
             title={
               <>
-                Ein Ort. <span className="text-sun">Alle Formate.</span>
+                Ein Ort. <span className="text-sun-ink">Alle Formate.</span>
               </>
             }
             intro="Vom Produktbild bis zum Kampagnenvideo: Wir produzieren dort, wo Licht, Technik und Team schon bereitstehen. Das macht uns schnell und die Qualität konstant."

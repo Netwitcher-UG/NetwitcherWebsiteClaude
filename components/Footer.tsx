@@ -1,132 +1,87 @@
 import Link from "next/link";
 import { BrandStar, BrandWordmark } from "./brand/Logo";
-import { site, whatsappHref, socialLinks } from "@/lib/site";
-import { getDict } from "@/lib/i18n/dictionary";
-import { withLocale, type Locale } from "@/lib/i18n/locale";
-import { navServicesAr, navServicesDe } from "@/lib/i18n/nav-services";
+import type { NavLink } from "./Header";
 import { SocialIcon } from "./icons";
+import { ConsentLink } from "./service/measure";
+import { chromeText } from "@/lib/i18n/chrome";
+import { getDict } from "@/lib/i18n/dictionary";
+import { withLocale } from "@/lib/i18n/locale";
+import { navServicesAr, navServicesDe } from "@/lib/i18n/nav-services";
+import { getServiceList, type SpLocale } from "@/lib/service-pages";
+import { spText } from "@/lib/service-text";
+import { site, socialLinks, whatsappHref } from "@/lib/site";
 
-export function Footer({ locale = "de" }: { locale?: Locale }) {
-  const t = getDict(locale);
-  const navServices = locale === "ar" ? navServicesAr : navServicesDe;
-  const L = (href: string) => withLocale(href, locale);
+const siteOf = (locale: SpLocale) => (locale === "ar" ? "ar" : "de") as "ar" | "de";
 
+/** The official footer of every Netwitcher page. Ad pages and the booking use CompactFooter. */
+export async function Footer({ locale = "de", services }: { locale?: SpLocale; services?: NavLink[] }) {
+  const t = chromeText(locale);
+  const at = siteOf(locale);
+  const L = (href: string) => withLocale(href, at);
+  const nav: NavLink[] = services ?? (at === "ar" ? navServicesAr : navServicesDe).slice(0, 6).map((s) => ({ href: L(s.href), label: s.navTitle }));
+  const company: NavLink[] = [
+    { href: L("/ueber-uns"), label: t.footer.aboutLink }, { href: L("/portfolio"), label: t.footer.portfolioLink }, { href: L("/produkte/fekrahub"), label: t.footer.productsLink }, { href: L("/blog"), label: t.footer.blogLink }, { href: L("/kontakt"), label: t.footer.contactLink },
+  ];
   return (
-    <footer data-site-footer className="relative bg-deep text-white">
-      <div aria-hidden="true" className="brand-sweep h-1.5 w-full" />
-      <div className="mx-auto max-w-[1500px] px-4 py-16 sm:px-6">
-        <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <Link href={L("/")} className="flex items-center gap-2.5" aria-label={t.nav.homeAriaLabel}>
-              <BrandStar size={42} />
-              <BrandWordmark height={14} className="text-white" />
-            </Link>
-            <p className="mt-4 font-heading text-xs font-bold uppercase tracking-[0.25em] text-sun">
-              {t.footer.tagline}
-            </p>
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/65">
-              {t.footer.description}
-            </p>
-            <div className="mt-5 flex items-center gap-2.5">
-              {socialLinks.map((s) => (
-                <a
-                  key={s.id}
-                  href={s.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={s.ariaLabel}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/65 transition-colors hover:border-white/40 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint"
-                >
-                  <SocialIcon icon={s.id} className="h-[18px] w-[18px]" />
-                </a>
-              ))}
-            </div>
-          </div>
-
-          <nav aria-label={t.footer.servicesHeading}>
-            <h2 className="font-heading text-sm font-bold uppercase tracking-widest text-white">
-              {t.footer.servicesHeading}
-            </h2>
-            <ul className="mt-4 space-y-2.5 text-sm">
-              <li>
-                <Link href={L("/studio")} className="text-white/65 transition-colors hover:text-pink">
-                  {t.footer.studioLink}
-                </Link>
-              </li>
-              {navServices.slice(0, 6).map((s) => (
-                <li key={s.slug}>
-                  <Link href={L(s.href)} className="text-white/65 transition-colors hover:text-white">
-                    {s.navTitle}
-                  </Link>
-                </li>
-              ))}
-              <li>
-                <Link href={L("/leistungen")} className="font-semibold text-white underline-offset-4 hover:underline">
-                  {t.footer.allServicesLink}
-                </Link>
-              </li>
-            </ul>
-          </nav>
-
-          <nav aria-label={t.footer.companyHeading}>
-            <h2 className="font-heading text-sm font-bold uppercase tracking-widest text-white">
-              {t.footer.companyHeading}
-            </h2>
-            <ul className="mt-4 space-y-2.5 text-sm">
-              <li><Link href={L("/ueber-uns")} className="text-white/65 transition-colors hover:text-white">{t.footer.aboutLink}</Link></li>
-              <li><Link href={L("/portfolio")} className="text-white/65 transition-colors hover:text-white">{t.footer.portfolioLink}</Link></li>
-              <li><Link href={L("/produkte/fekrahub")} className="text-white/65 transition-colors hover:text-white">{t.footer.productsLink}</Link></li>
-              <li><Link href={L("/blog")} className="text-white/65 transition-colors hover:text-white">{t.footer.blogLink}</Link></li>
-              <li><Link href={L("/kontakt")} className="text-white/65 transition-colors hover:text-white">{t.footer.contactLink}</Link></li>
-              <li><Link href={L("/impressum")} className="text-white/65 transition-colors hover:text-white">{t.footer.imprintLink}</Link></li>
-              <li><Link href={L("/datenschutz")} className="text-white/65 transition-colors hover:text-white">{t.footer.privacyLink}</Link></li>
-              <li><Link href={L("/agb")} className="text-white/65 transition-colors hover:text-white">{t.footer.termsLink}</Link></li>
-            </ul>
-          </nav>
-
-          <div>
-            <h2 className="font-heading text-sm font-bold uppercase tracking-widest text-white">
-              {t.footer.contactHeading}
-            </h2>
-            <ul className="mt-4 space-y-2.5 text-sm text-white/65">
-              <li>
-                <a href={`mailto:${site.email}`} className="transition-colors hover:text-white">
-                  {site.email}
-                </a>
-              </li>
-              <li>
-                <a href={site.phoneHref} className="transition-colors hover:text-white" dir="ltr">
-                  {site.phone}
-                </a>
-              </li>
-              <li>
-                <a
-                  href={whatsappHref(t.whatsapp.defaultMessage)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-whatsapp transition-colors hover:text-white"
-                >
-                  {t.footer.whatsappLink}
-                </a>
-              </li>
-              <li>{t.footer.countryLabel}</li>
-            </ul>
-            <Link
-              href={L("/kontakt#termin")}
-              className="mt-6 inline-flex rounded-full bg-sun px-5 py-2.5 font-heading text-xs font-bold tracking-wide text-ink transition-all hover:brightness-105"
-            >
-              {t.footer.bookIntroCta}
-            </Link>
-          </div>
+    <footer className="nw-footer" data-site-footer>
+      <div className="nw-sweep" aria-hidden="true" />
+      <div className="nw-footer-in">
+        <div className="nw-footer-brand">
+          <Link href={L("/")} className="nw-logo" aria-label={t.nav.homeAriaLabel}><BrandStar size={42} /><BrandWordmark height={14} /></Link>
+          <p>{t.footer.description}</p>
+          <div className="nw-social">{socialLinks.map((s) => <a key={s.id} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.ariaLabel}><SocialIcon icon={s.id} /></a>)}</div>
         </div>
-
-        <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-white/55 sm:flex-row">
-          <p>
-            © {new Date().getFullYear()} {site.legalName} · {t.footer.copyrightCity}
-          </p>
-          <p className="font-heading uppercase tracking-[0.25em]">{t.footer.tagline}</p>
+        <nav aria-label={t.footer.servicesHeading}>
+          <h2>{t.footer.servicesHeading}</h2>
+          <ul className={nav.length > 8 ? "nw-cols" : undefined}>
+            <li><Link prefetch={false} href={L("/studio")}>{t.footer.studioLink}</Link></li>
+            {nav.map((s) => <li key={s.href}><Link prefetch={false} href={s.href}>{s.label}</Link></li>)}
+            <li><Link prefetch={false} href={L("/leistungen")} className="nw-strong">{t.footer.allServicesLink}</Link></li>
+          </ul>
+        </nav>
+        <nav aria-label={t.footer.companyHeading}>
+          <h2>{t.footer.companyHeading}</h2>
+          <ul>{company.map((l) => <li key={l.href}><Link prefetch={false} href={l.href}>{l.label}</Link></li>)}</ul>
+        </nav>
+        <div>
+          <h2>{t.footer.contactHeading}</h2>
+          <address>
+            <span dir="ltr">{site.visit.street}</span>
+            <span dir="ltr">{site.visit.zip} {site.visit.city}</span>
+          </address>
+          <ul>
+            <li><a href={site.phoneHref}><bdi dir="ltr">{site.phone}</bdi></a></li>
+            <li><a href={`mailto:${site.email}`}><bdi dir="ltr">{site.email}</bdi></a></li>
+            <li><a href={whatsappHref(getDict(at).whatsapp.defaultMessage)} target="_blank" rel="noopener noreferrer" className="nw-strong">{t.footer.whatsappLink}</a></li>
+          </ul>
         </div>
       </div>
+      <Legal locale={locale} />
     </footer>
+  );
+}
+
+/** Footer of ad pages and of the booking: nothing that leads away, everything the law asks for. */
+export async function CompactFooter({ locale, className = "" }: { locale: SpLocale; className?: string }) {
+  return <footer className={`nw-footer nw-footer-compact ${className}`} data-testid="compact-footer"><Legal locale={locale} /></footer>;
+}
+
+async function Legal({ locale }: { locale: SpLocale }) {
+  const t = chromeText(locale);
+  const L = (href: string) => withLocale(href, siteOf(locale));
+  const tracking = (await getServiceList().catch(() => null))?.tracking;
+  return (
+    <div className="nw-legal">
+      <p>© {new Date().getFullYear()} {site.legalName}, {t.footer.copyrightCity}</p>
+      <nav aria-label={t.legal}>
+        <ul>
+          <li><Link prefetch={false} href={L("/kontakt")}>{t.footer.contactLink}</Link></li>
+          <li><Link prefetch={false} href={L("/impressum")}>{t.footer.imprintLink}</Link></li>
+          <li><Link prefetch={false} href={L("/datenschutz")}>{t.footer.privacyLink}</Link></li>
+          <li><Link prefetch={false} href={L("/agb")}>{t.footer.termsLink}</Link></li>
+          {tracking && (tracking.meta || tracking.tiktok || tracking.ga4) && <li><ConsentLink>{spText(locale)("cookies")}</ConsentLink></li>}
+        </ul>
+      </nav>
+    </div>
   );
 }

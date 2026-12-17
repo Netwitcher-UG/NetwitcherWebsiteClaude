@@ -41,8 +41,8 @@ export function ResumePayment({ locale, reference }: { locale: Locale; reference
 
   return (
     <div className="mt-10 flex flex-col items-center gap-4">
-      {state === "expired" && <p role="alert" className="text-sm text-pink">{t.resumeExpired}</p>}
-      {state === "error" && <p role="alert" className="text-sm text-pink">{t.genericError}</p>}
+      {state === "expired" && <p role="alert" className="text-sm text-pink-ink">{t.resumeExpired}</p>}
+      {state === "error" && <p role="alert" className="text-sm text-pink-ink">{t.genericError}</p>}
       {stored && state !== "expired" && (
         <button type="button" onClick={() => void resume()} disabled={state === "busy"} className="rounded-full bg-ink px-7 py-3.5 font-heading text-sm font-bold text-white hover:bg-deep-2 disabled:opacity-60">
           {state === "busy" ? t.working : t.resumePayment}

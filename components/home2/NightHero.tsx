@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type CSSProperties } from "react";
 import Link from "next/link";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, useScroll, useSpring, useTransform } from "framer-motion";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { ButtonLink } from "@/components/Button";
 import { BrandStar } from "@/components/brand/Logo";
 import { ARROW_COLORS, ARROW_PATH } from "@/components/arrows";
@@ -120,10 +121,7 @@ export function NightHero({ locale = "de" }: { locale?: Locale }) {
       )}
 
       <div className="relative mx-auto max-w-[1500px] px-5 text-center sm:px-8">
-        <motion.p
-          initial={reduce ? false : { opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease }}
+        <p
           className="mx-auto inline-flex items-center gap-2.5 rounded-full border border-line bg-white/70 py-1.5 pl-2 pr-4 font-heading text-[11px] font-bold uppercase tracking-[0.26em] text-ink-3 shadow-soft backdrop-blur-sm rtl:pl-4 rtl:pr-2 rtl:tracking-normal"
         >
           <motion.span
@@ -134,7 +132,7 @@ export function NightHero({ locale = "de" }: { locale?: Locale }) {
             <BrandStar size={20} />
           </motion.span>
           {isAr ? "وكالة رقمية · برلين" : "Digital Agency · Berlin"}
-        </motion.p>
+        </p>
 
         <h1
           className={`mx-auto mt-7 font-boxi text-ink ${
@@ -144,22 +142,22 @@ export function NightHero({ locale = "de" }: { locale?: Locale }) {
           }`}
         >
           {LINES[locale].map((line, li) => (
-            <span key={li} className="block">
+            // Breaks are set here, not found by the browser: the headline keeps its height while the font loads.
+            <span key={li} className="block whitespace-nowrap">
               {line.map((w) => {
                 const i = wordIndex++;
                 return (
                   <span
                     key={w.t}
-                    className={`inline-block overflow-hidden align-bottom ${isAr ? "px-[0.12em] pb-[0.28em] pt-[0.1em]" : "px-[0.14em]"}`}
+                    className={`overflow-hidden align-bottom ${li === LINES[locale].length - 1 ? "block lg:inline-block" : "inline-block"} ${isAr ? "px-[0.12em] pb-[0.28em] pt-[0.1em]" : "px-[0.14em]"}`}
                   >
-                    <motion.span
-                      className={`inline-block will-change-transform ${w.sweep ? "brand-sweep sweep-shimmer bg-clip-text text-transparent" : ""}`}
-                      initial={reduce ? false : { y: "115%", rotate: 6 }}
-                      animate={{ y: "0%", rotate: 0 }}
-                      transition={{ duration: 0.95, delay: 0.15 + i * 0.09, ease }}
+                    <span
+                      className={`nw-rise inline-block ${w.sweep ? "brand-sweep sweep-shimmer bg-clip-text text-transparent" : ""}`}
+                      style={{ "--rise-delay": `${i * 0.05}s` } as CSSProperties}
                     >
-                      {w.t}
-                    </motion.span>
+                      {/* This typeface sets its full stop a whole letter away. */}
+                      {!isAr && w.t.endsWith(".") ? <>{w.t.slice(0, -1)}<span className="-ms-[0.34em]">.</span></> : w.t}
+                    </span>
                   </span>
                 );
               })}
@@ -167,11 +165,7 @@ export function NightHero({ locale = "de" }: { locale?: Locale }) {
           ))}
         </h1>
 
-        <motion.div
-          initial={reduce ? false : { opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.85, ease }}
-        >
+        <div>
           <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-ink-2 sm:text-lg">
             {isAr
               ? "محتوى، وحملات، ومواقع، وبرمجيات من فريق واحد. سحرٌ في كل نقرة."
@@ -188,7 +182,7 @@ export function NightHero({ locale = "de" }: { locale?: Locale }) {
               {isAr ? "ماذا نقدم" : "Was wir können"}
             </ButtonLink>
           </div>
-        </motion.div>
+        </div>
       </div>
 
       {/* WITCH-Bühne: kippt aus der Schräge in die Fläche */}

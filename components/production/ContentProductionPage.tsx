@@ -13,7 +13,7 @@ import { getService } from "@/lib/services";
 import { getServiceAr } from "@/lib/services.ar";
 import { getProject } from "@/lib/portfolio";
 import { getProjectAr } from "@/lib/portfolio.ar";
-import { site, whatsappHref } from "@/lib/site";
+import { postalAddress, site, whatsappHref } from "@/lib/site";
 import { consultationHref } from "@/lib/booking-links";
 
 export const PRODUCTION_SLUG = "foto-videoproduktion";
@@ -127,7 +127,7 @@ export async function ContentProductionPage({ locale }: { locale: Locale }) {
     name: base?.title ?? c.eyebrow,
     description: c.sub,
     serviceType: "Photo and video production",
-    provider: { "@type": "ProfessionalService", name: site.name, url: site.url, address: { "@type": "PostalAddress", streetAddress: site.street, postalCode: site.zip, addressLocality: site.city, addressCountry: "DE" } },
+    provider: { "@type": "ProfessionalService", name: site.name, url: site.url, address: postalAddress },
     areaServed: "Berlin",
     // Offers only from published Hub packages; never invented.
     ...(hub && hub.packages.length > 0
@@ -201,7 +201,7 @@ export async function ContentProductionPage({ locale }: { locale: Locale }) {
       {projects.length > 0 && (
         <section id="arbeiten" className="scroll-mt-24 bg-paper-2 py-20 md:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <SectionHeading eyebrow={c.portfolioEyebrow} eyebrowColor="text-pink" title={c.portfolioTitle} />
+            <SectionHeading eyebrow={c.portfolioEyebrow} eyebrowColor="text-pink-ink" title={c.portfolioTitle} />
             <div className="mt-12 space-y-8">
               {projects.map((p, i) => <ProjectCard key={p.slug} project={p} locale={locale} reversed={i % 2 === 1} />)}
             </div>

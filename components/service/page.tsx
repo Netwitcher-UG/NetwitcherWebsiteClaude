@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { getServiceList, getServicePage, spPath, spPrefix, SLUG, type Offer, type Place, type ServicePageData, type SpLocale } from "@/lib/service-pages";
-import { dateLong, duration, isCalendar, isQuote, offerLine, price, rate, spText, type T } from "@/lib/service-text";
+import { duration, isCalendar, isQuote, offerFacts, offerNote, pieces, price, spText, type T } from "@/lib/service-text";
 import { site, whatsappHref } from "@/lib/site";
 import { Demo } from "./demos";
 import { GroupCta, GroupOnly, GroupSwitch, OfferSeen, OpenButton, PlaceOnly, PlaceSwitch, ServiceFlow, StickyCta, type FlowPage } from "./flow";
 import { Icon, Pin } from "./icons";
 import { Gallery, HeroMedia, NextTimes, WhatsAppButton } from "./media";
+import { PriceDisplay } from "./price";
 
 type Search = Record<string, string | string[] | undefined>;
 export type PageProps = { params: Promise<{ service: string }>; searchParams: Promise<Search> };
@@ -180,29 +181,14 @@ function Headline({ text, mark }: { text: string; mark: string }) {
   return <>{text.slice(0, at)}<span className="sp-mark">{mark}<svg viewBox="0 0 200 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 14C52 5 118 1 197 5c-62 1-124 4-194 11-2 0-2-1 0-2Z" fill="currentColor" /></svg></span>{text.slice(at + mark.length)}</>;
 }
 
-function Price({ o, t, locale, label }: { o: Offer; t: T; locale: SpLocale; label?: string }) {
-  if (!o.pricing || o.priceMode === "QUOTE") return <div className="sp-price"><b>{t("onRequest")}</b></div>;
-  const c = o.pricing.currency;
-  return (
-    <div className="sp-price">
-      {label !== undefined && <span>{label}{o.monthly && <small>{t("perMonth")}</small>}</span>}
-      <div>
-        {o.sale && <s><span className="sr">{t("regular")} </span><bdi dir="ltr">{price(o.sale.regular.net, c, locale)}</bdi></s>}
-        <b>{label === undefined && o.priceMode === "FROM" && <small>{t("from")} </small>}<bdi dir="ltr">{price(o.pricing.net, c, locale)}</bdi></b>
-        <small>{t("net")}{label === undefined && ` ${t(o.monthly ? "perMonth" : "once")}`}</small>
-        <small className="sp-gross">{t("inclVat", { gross: `⁦${price(o.pricing.gross, c, locale)}⁩`, rate: rate(o.pricing.taxRatePercent) })}</small>
-      </div>
-    </div>
-  );
-}
+/** What an offer is, in one line: from its fields. Its free text only stands in where the fields say nothing. */
+const line = (o: Offer, locale: SpLocale) => offerFacts(o, locale).join(" · ") || o.summary;
 
 function Summary({ o, page, t, many }: { o: Offer; page: ServicePageData; t: T; many: boolean }) {
   return (
     <div className="sp-summary">
-      <p className="sp-summary-t">{o.summary || o.name}</p>
-      {offerLine(o, o.location ?? undefined, page.locale) && <p className="sp-summary-s">{offerLine(o, o.location ?? undefined, page.locale)}</p>}
-      {o.campaign?.endsAt && <p className="sp-summary-s">{t("campaignUntil", { date: dateLong(new Date(Date.parse(o.campaign.endsAt) - 1000).toISOString(), page.locale) })}</p>}
-      <Price o={o} t={t} locale={page.locale} label={many || o.priceMode === "FROM" ? t("from") : t("price")} />
+      <div><p className="sp-summary-t">{o.name}</p><p className="sp-summary-s">{line(o, page.locale)}</p></div>
+      <PriceDisplay o={o} t={t} locale={page.locale} from={many} note />
     </div>
   );
 }
@@ -218,10 +204,10 @@ function Offers({ page, t }: { page: ServicePageData; t: T }) {
     <li key={o.alias} data-top={o.highlighted || undefined}>
       {o.highlighted && <span className="sp-top">{t("recommended")}</span>}
       <h3>{o.name}</h3>
-      <p>{o.summary}</p>
-      {o.location && page.locations.length > 0 && o.location !== "ONLINE" && <p className="sp-where">{offerLine({ ...o, flow: "BOOK_AND_PAY" }, o.location, page.locale) || t(`place${o.location}`)}</p>}
-      <Price o={o} t={t} locale={page.locale} />
+      <p>{line(o, page.locale)}</p>
+      <PriceDisplay o={o} t={t} locale={page.locale} />
       <OpenButton alias={o.alias} className={o.highlighted ? "sp-cta" : "sp-second"} arrow={false}>{t(isQuote(o) && !isCalendar(o) ? "chooseQuote" : "choose")}</OpenButton>
+      {offerNote(o, page.locale) && <p className="nw-price-note">{offerNote(o, page.locale)}</p>}
       <ul className="sp-ticks">{o.deliverables.map((d) => <li key={d}><Icon name="check" size={19} />{d}</li>)}</ul>
       {o.exclusions.length > 0 && <details><summary>{t("notIncluded")}<Icon name="plus" size={18} /></summary><ul className="sp-ticks sp-not">{o.exclusions.map((d) => <li key={d}><Icon name="minus" size={19} />{d}</li>)}</ul></details>}
     </li>
@@ -251,7 +237,7 @@ function Offers({ page, t }: { page: ServicePageData; t: T }) {
 function SameBudgetTable({ page, t }: { page: ServicePageData; t: T }) {
   const cell = (alias: string) => {
     const o = page.offers.find((x) => x.alias === alias);
-    return o ? <td><b>{o.count ? t("pieces", { n: o.count }) : o.name}</b>{o.durationMinutes ? <small>{duration(o.durationMinutes, page.locale)}</small> : null}</td> : <td />;
+    return o ? <td><b>{o.count ? pieces(o.count, page.locale) : o.name}</b>{o.durationMinutes ? <small>{duration(o.durationMinutes, page.locale)}</small> : null}</td> : <td />;
   };
   return (
     <div className="sp-budget" data-testid="same-budget">

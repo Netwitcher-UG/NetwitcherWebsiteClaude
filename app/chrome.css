@@ -1,0 +1,169 @@
+/* Header, footer, language switcher and the shared pill button of every page. Tokens: app/tokens.css */
+.nw-header, .nw-footer { font-family: var(--nw-body); line-height: 1.5; }
+.nw-header *, .nw-footer * { box-sizing: border-box; }
+.nw-header :is(ul, p), .nw-footer :is(ul, p, h2, address) { margin: 0; padding: 0; list-style: none; font-style: normal; }
+.nw-sentinel { position: absolute; top: 24px; width: 1px; height: 1px; }
+[dir="rtl"] .nw-flip { transform: scaleX(-1); }
+
+/* The one action on a page. Also used by landing pages and the booking. */
+.nw-header .nw-btn, .nw-btn.nw-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 10px 28px; border: 0; border-radius: var(--nw-r-pill); background: var(--nw-action); color: var(--nw-action-text); font: 700 16px/1.3 var(--nw-head); text-align: center; text-decoration: none; cursor: pointer; transition: background var(--nw-t-control) ease, transform var(--nw-t-press) var(--nw-out); }
+.nw-btn.nw-btn-s.nw-btn-s { min-height: var(--nw-tap); padding: 8px 20px; font-size: 13.5px; }
+.nw-btn.nw-btn:active { transform: scale(.98); }
+@media (hover: hover) { .nw-header .nw-btn:hover, .nw-btn.nw-btn:hover { background: var(--nw-action-hover); } }
+
+.nw-header { position: fixed; inset: 0 0 auto; z-index: 50; color: var(--nw-ink); border-bottom: 1px solid transparent; transition: background-color var(--nw-t-part) ease, border-color var(--nw-t-part) ease; }
+.nw-header[data-flow] { position: sticky; top: 0; }
+.nw-header[data-scrolled], .nw-header[data-open] { background: rgba(250, 248, 255, .94); border-color: var(--nw-line); }
+.nw-header .nw-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: var(--nw-chrome); height: 72px; margin: 0 auto; padding: 0 var(--nw-gut); }
+.nw-header .nw-logo, .nw-footer .nw-logo { display: inline-flex; align-items: center; gap: 10px; min-height: var(--nw-tap); color: inherit; text-decoration: none; }
+.nw-logo svg:first-child { transition: transform 500ms var(--nw-out); }
+@media (hover: hover) { .nw-logo:hover svg:first-child { transform: rotate(36deg); } }
+
+.nw-header .nw-nav { display: none; align-items: center; gap: 4px; }
+.nw-header .nw-nav a { display: flex; align-items: center; min-height: var(--nw-tap); padding: 0 14px; border-radius: var(--nw-r-pill); color: var(--nw-ink-3); font-size: 14.5px; font-weight: 700; text-decoration: none; transition: color var(--nw-t-control) ease; }
+.nw-header .nw-nav a[aria-current] { color: var(--nw-ink); }
+.nw-drop { position: relative; display: flex; align-items: center; }
+.nw-header .nw-drop > a { padding-inline-end: 4px; }
+.nw-header .nw-drop-btn { display: grid; place-items: center; width: 28px; height: var(--nw-tap); padding: 0; border: 0; border-radius: 10px; background: none; color: var(--nw-ink-3); cursor: pointer; }
+.nw-drop-btn svg { transition: transform var(--nw-t-control) var(--nw-out); }
+.nw-drop[data-open] .nw-drop-btn svg { transform: rotate(180deg); }
+.nw-drop-panel { position: absolute; top: 100%; inset-inline-start: -10px; width: 320px; padding-top: 8px; visibility: hidden; opacity: 0; transform: translateY(-4px); transition: opacity var(--nw-t-control) ease, transform var(--nw-t-control) var(--nw-out), visibility 0s var(--nw-t-control); }
+.nw-drop[data-open] .nw-drop-panel { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+.nw-header .nw-drop-panel ul { max-height: min(70vh, 620px); overflow: auto; padding: 8px; border-radius: var(--nw-r-inner); background: var(--nw-card); box-shadow: var(--nw-shadow-lift), 0 0 0 1px var(--nw-line-2); }
+.nw-header .nw-drop-panel a { min-height: 42px; padding: 6px 14px; border-radius: 12px; color: var(--nw-ink-2); }
+@media (hover: hover) { .nw-header .nw-nav a:hover { color: var(--nw-ink); } .nw-header .nw-drop-panel a:hover { background: var(--nw-paper-2); } }
+
+.nw-header .nw-side { display: flex; align-items: center; gap: 12px; }
+.nw-social { display: flex; align-items: center; gap: 2px; }
+.nw-header .nw-social a, .nw-footer .nw-social a { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--nw-ink-3); transition: color var(--nw-t-control) ease; }
+.nw-social svg { width: 17px; height: 17px; }
+.nw-side > .nw-social, .nw-header .nw-side-cta { display: none; }
+@media (hover: hover) { .nw-header .nw-social a:hover { color: var(--nw-ink); } }
+
+.nw-header .nw-lang { display: flex; padding: 3px; border-radius: var(--nw-r-pill); background: var(--nw-card); box-shadow: inset 0 0 0 1px var(--nw-line); }
+.nw-header .nw-lang a { display: grid; place-items: center; min-width: 38px; height: 38px; padding: 0 8px; border-radius: var(--nw-r-pill); color: var(--nw-ink-3); font-size: 12.5px; font-weight: 700; text-decoration: none; transition: color var(--nw-t-control) ease; }
+.nw-header .nw-lang a[aria-current] { background: var(--nw-ink); color: #fff; }
+@media (hover: hover) { .nw-header .nw-lang a:not([aria-current]):hover { color: var(--nw-ink); } }
+
+.nw-header .nw-burger { display: grid; place-content: center; gap: 6px; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: var(--nw-card); box-shadow: inset 0 0 0 1px var(--nw-line); cursor: pointer; }
+.nw-burger i { display: block; width: 20px; height: 2px; border-radius: 1px; background: var(--nw-ink); transition: transform var(--nw-t-part) var(--nw-out); }
+.nw-header[data-open] .nw-burger i:first-child { transform: translateY(4px) rotate(45deg); }
+.nw-header[data-open] .nw-burger i:last-child { transform: translateY(-4px) rotate(-45deg); }
+
+.nw-mobile { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--nw-t-part) var(--nw-out), visibility 0s var(--nw-t-part); }
+.nw-mobile > nav { min-height: 0; overflow: hidden; }
+.nw-header[data-open] .nw-mobile { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+.nw-header[data-open] .nw-mobile > nav { max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; }
+.nw-header .nw-mobile-main { padding: 8px var(--nw-gut) 12px; }
+.nw-header .nw-mobile-main a { display: flex; align-items: center; min-height: 54px; border-bottom: 1px solid var(--nw-line); color: var(--nw-ink); font: 700 19px/1.3 var(--nw-head); text-decoration: none; }
+.nw-header .nw-mobile-cta { display: flex; margin: 8px var(--nw-gut) 0; }
+.nw-mobile-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px var(--nw-gut) 24px; }
+
+/* Booking and the personal page after it: the same header, without ways out. */
+.nw-header .nw-back { display: none; align-items: center; gap: 4px; min-height: var(--nw-tap); color: var(--nw-ink-2); font-size: 15px; font-weight: 700; text-decoration: none; }
+html[data-sp-mode]:not([data-sp-mode="page"]) .nw-header .nw-back { display: inline-flex; }
+html:is([data-sp-mode]:not([data-sp-mode="page"]), :has(.sp-personal)) :is(.nw-nav, .nw-side > .nw-social, .nw-side-cta, .nw-burger, .nw-mobile) { display: none !important; }
+html:is([data-sp-mode]:not([data-sp-mode="page"]), :has(.sp-personal)) .nw-header { position: relative; background: none; border-color: var(--nw-line); }
+@media (max-width: 479px) { html:is([data-sp-mode]:not([data-sp-mode="page"]), :has(.sp-personal)) .nw-header .nw-logo svg:last-child, .nw-header-compact .nw-logo svg:last-child { display: none; } }
+
+/* Ad pages */
+.nw-header.nw-header-compact { position: relative; }
+.nw-header-compact .nw-contact { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; color: var(--nw-ink); font-size: 15px; font-weight: 700; text-decoration: none; }
+.nw-header-compact .nw-side { gap: 10px; }
+@media (max-width: 767px) { .nw-header-compact .nw-contact span, .nw-header-compact .nw-btn { display: none !important; } .nw-header .nw-lang a { min-width: 38px; } }
+.nw-lang-bar { display: none; }
+html:is([data-sp-mode]:not([data-sp-mode="page"]), :has(.sp-personal)) .nw-lang-bar { display: block; }
+@media (min-width: 560px) { .nw-lang-bar { display: block; } }
+@media (min-width: 768px) { .nw-header .nw-btn.nw-side-cta { display: inline-flex; } }
+@media (min-width: 1100px) {
+  .nw-header .nw-nav { display: flex; }
+  .nw-header .nw-burger, .nw-mobile { display: none; }
+  .nw-side > .nw-social { display: flex; }
+}
+@media (min-width: 1100px) and (max-width: 1320px) { .nw-side > .nw-social { display: none; } }
+
+/* Footer */
+.nw-footer { position: relative; background: var(--nw-deep); color: #fff; }
+.nw-sweep { height: 6px; background: linear-gradient(100deg, var(--nw-sun) 0%, var(--nw-pink) 26%, var(--nw-violet) 52%, var(--nw-sky) 76%, var(--nw-mint) 100%); }
+.nw-footer-in { display: grid; gap: 40px; max-width: var(--nw-chrome); margin: 0 auto; padding: 56px var(--nw-gut) 40px; }
+.nw-footer-brand { max-width: 340px; }
+.nw-footer-brand p { margin: 14px 0 12px; color: rgba(255, 255, 255, .74); font-size: 15px; line-height: 1.65; }
+.nw-footer h2 { margin: 0 0 10px; color: #fff; font: 700 16px/1.4 var(--nw-head); letter-spacing: 0; text-transform: none; }
+.nw-footer :is(li, address) { font-size: 15px; }
+.nw-footer .nw-footer-in :is(li a, address) { color: rgba(255, 255, 255, .74); }
+.nw-footer li a, .nw-footer li button { display: inline-flex; align-items: center; min-height: 40px; padding: 0; border: 0; background: none; color: rgba(255, 255, 255, .74); font: inherit; text-decoration: none; cursor: pointer; transition: color var(--nw-t-control) ease; }
+.nw-footer .nw-footer-in li a.nw-strong { color: #fff; font-weight: 700; }
+.nw-footer address { display: grid; margin-bottom: 8px; line-height: 1.7; justify-items: start; }
+.nw-footer .nw-social { margin-inline-start: -10px; gap: 4px; }
+.nw-footer .nw-social a { width: 44px; height: 44px; color: rgba(255, 255, 255, .74); }
+@media (hover: hover) { .nw-footer li :is(a, button):hover, .nw-footer .nw-social a:hover { color: #fff; } .nw-footer li :is(a, button):hover { text-decoration: underline; text-underline-offset: 4px; } }
+.nw-cols { columns: 2; column-gap: 24px; }
+.nw-cols li { break-inside: avoid; }
+.nw-legal { display: grid; gap: 8px; max-width: var(--nw-chrome); margin: 0 auto; padding: 20px var(--nw-gut) calc(24px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .7); font-size: 14px; }
+.nw-footer .nw-legal ul { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.nw-footer .nw-legal :is(li, li a, li button) { font-size: 14px; }
+.nw-footer-compact .nw-legal { border: 0; }
+@media (min-width: 640px) { .nw-footer-in { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1024px) {
+  .nw-footer-in { grid-template-columns: 1.3fr 1.3fr 1fr 1fr; gap: 56px; padding-block: 72px 56px; }
+  .nw-legal { display: flex; align-items: center; justify-content: space-between; }
+}
+
+/* Which footer a page shows. Ad pages bring their own header and footer. */
+body:has([data-chrome="compact"]) > :is([data-site-header], [data-site-footer], .nw-sentinel) { display: none; }
+.nw-footer-booking { display: none; }
+html:is([data-sp-mode]:not([data-sp-mode="page"]), :has(.sp-personal)) [data-site-footer] { display: none; }
+html:is([data-sp-mode]:not([data-sp-mode="page"]), :has(.sp-personal)) .nw-footer-booking { display: block; }
+
+/* A price: what it costs now, what it costs normally, what that saves, what is due with VAT. */
+.nw-price { display: grid; gap: 6px; justify-items: start; color: var(--nw-ink-2); font: 400 15px/1.45 var(--nw-body); font-variant-numeric: tabular-nums; }
+.nw-price-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.nw-price-main b { color: var(--nw-ink); font: 700 38px/1.1 var(--nw-head); white-space: nowrap; }
+.nw-price-main s { color: var(--nw-ink-3); font-size: 19px; text-decoration-thickness: 1.5px; }
+.nw-price :is(small, .nw-price-vat) { color: var(--nw-ink-2); font-size: 15px; }
+.nw-price[data-small] .nw-price-main b { font-size: 24px; }
+.nw-price[data-small] .nw-price-main s { font-size: 16px; }
+.nw-save { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 3px 12px; border-radius: var(--nw-r-pill); background: var(--nw-offer); color: var(--nw-offer-text); font: 700 14px/1.35 var(--nw-body); }
+.nw-price-note { max-width: 46ch; color: var(--nw-ink-2); font-size: 14.5px; line-height: 1.5; }
+.nw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The one question about measurement. Small enough that price and button stay in view. */
+.nw-ask { position: fixed; z-index: 80; inset-inline: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--nw-r-inner); background: var(--nw-card); box-shadow: var(--nw-shadow-lift), 0 0 0 1px var(--nw-line); color: var(--nw-ink-2); font: 400 14px/1.45 var(--nw-body); text-align: start; }
+.nw-ask h2 { margin: 0; color: var(--nw-ink); font: 700 15px/1.4 var(--nw-head); }
+.nw-ask p { margin: 0; }
+.nw-ask p a { color: var(--nw-chosen-ink); text-decoration: underline; text-underline-offset: 3px; }
+.nw-ask .nw-ask-do { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nw-ask .nw-ask-do button { min-height: var(--nw-tap); padding: 6px 14px; border: 1.5px solid var(--nw-ink); border-radius: var(--nw-r-pill); background: var(--nw-card); color: var(--nw-ink); font: 700 14.5px/1.2 var(--nw-head); cursor: pointer; }
+@media (hover: hover) { .nw-ask .nw-ask-do button:hover { background: var(--nw-paper-2); } }
+@media (max-width: 639px) { .nw-ask details:not([open]) ~ * { margin: 0; } }
+@media (min-width: 640px) { .nw-ask { inset-inline: 20px auto; bottom: 20px; width: 400px; } }
+html[data-consent-open] :is([data-sticky-cta], [data-testid="sticky-cta"], .sp-sticky, .sp-wa, [data-wa-fab], [data-whatsapp-float]) { display: none; }
+@media (prefers-reduced-motion: reduce) { .nw-header *, .nw-footer * { transition-duration: .01ms !important; } }
+
+/* One of a few, side by side. Violet = chosen, on every page. */
+.nw-choice { margin: 0; padding: 0; border: 0; min-width: 0; font-family: var(--nw-body); }
+.nw-choice legend { margin-bottom: 8px; padding: 0; color: var(--nw-ink); font: 700 16px/1.4 var(--nw-body); }
+.nw-choice > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.nw-choice label { position: relative; cursor: pointer; }
+.nw-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.nw-choice span { display: grid; place-items: center; min-height: 46px; padding: 6px 12px; border: 1.5px solid var(--nw-line); border-radius: var(--nw-r-pill); background: var(--nw-card); color: var(--nw-ink-2); font-weight: 700; text-align: center; transition: background-color var(--nw-t-control) ease, color var(--nw-t-control) ease; }
+.nw-choice input:checked + span { border-color: var(--nw-chosen); background: var(--nw-chosen); color: #fff; }
+.nw-choice input:focus-visible + span { outline: 3px solid var(--nw-focus); outline-offset: 3px; }
+
+/* Content that answers a choice: it arrives, it does not jump. */
+@media (prefers-reduced-motion: no-preference) {
+  .nw-swap { animation: nw-swap var(--nw-t-part) var(--nw-out); }
+  @keyframes nw-swap { from { opacity: .25; transform: translateY(6px); } }
+}
+
+/* Sections below the fold arrive; the hero's words rise once. Both without waiting for a script. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal="wait"] { opacity: 0; transform: translateY(20px); }
+  [data-reveal="in"] { transition: opacity var(--nw-t-section) var(--nw-out) var(--reveal-delay, 0s), transform var(--nw-t-section) var(--nw-out) var(--reveal-delay, 0s); }
+  .nw-rise { animation: nw-rise .6s var(--nw-out) var(--rise-delay, 0s) backwards; }
+  @keyframes nw-rise { from { transform: translateY(60%) rotate(3deg); } }
+}
+
+/* A draft says so all the time, and the header sits below the note instead of under it. */
+.nw-preview { position: sticky; top: 0; z-index: 60; height: 30px; background: var(--color-pink, #f468a8); color: var(--nw-ink); font: 700 13px/30px var(--nw-body); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nw-preview ~ .nw-header[data-flow], .nw-preview ~ * .nw-header[data-flow] { top: 30px; }

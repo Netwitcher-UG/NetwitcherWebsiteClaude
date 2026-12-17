@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { spPath, type Pricing, type SpLocale } from "@/lib/service-pages";
-import { dateLong, dayLong, price, rate, spText, timeOf, type TextKey } from "@/lib/service-text";
-import { site, whatsappHref } from "@/lib/site";
+import { spPath } from "@/lib/service-path";
+import type { Pricing, SpLocale } from "@/lib/service-pages";
+import { dateLong, dayLong, dayNumeric, price, rate, spText, timeOf, type TextKey } from "@/lib/service-text";
+import { site, visitAddress, whatsappHref } from "@/lib/site";
 import { Field } from "./details";
 import { Icon } from "./icons";
 import { SlotPicker, type SlotAnswer } from "./slots";
 
 type Conversion = { kind: string; id: string; value: string | null; currency: string | null } | null;
-type Booking = { reference: string; status: string; startsAt: string; endsAt: string; locationType: string; meetingType: string | null; meetingUrl: string | null; service: string; package: string; paid: boolean; canChange: boolean; changeHours: number | null; payable: boolean; conversion: Conversion };
+type Booking = { reference: string; status: string; startsAt: string; endsAt: string; locationType: string; meetingType: string | null; meetingUrl: string | null; service: string; package: string; paid: boolean; canChange: boolean; changeHours: number | null; payable: boolean; conversion: Conversion; price?: { net: string; gross: string; taxRatePercent: string; currency: string } | null; offer?: { confirmBy: string; late: boolean } | null };
 type Order = {
   reference: string; kind: "ORDER" | "SUBSCRIPTION" | "QUOTE"; status: string; fulfillment: string; isTest: boolean; slug: string; firstName: string; service: string; package: string; monthly: boolean; pricing: Pricing | null;
   quote: (Pricing & { note: string; validUntil: string }) | null; amountDue: string; currency: string; payable: boolean; intake: { id: string; label: string; long: boolean; required: boolean }[]; answers: Record<string, string>; intakeCompleted: boolean; allowFiles: boolean; files: { name: string; sizeBytes: number }[];
@@ -127,16 +128,25 @@ export function BookingPage(props: Props) {
   const waiting = returned && b.status !== "CONFIRMED";
   const over = b.status === "CONFIRMED" && Date.parse(b.endsAt) < Date.now();
   const state = waiting ? "CHECK" : over ? "COMPLETED" : b.status === "CONFIRMED" ? "CONFIRMED" : b.payable ? "HELD" : b.status === "CANCELLED" || b.status === "EXPIRED" ? "CANCELLED" : "REQUEST";
-  const place = b.meetingType === "PHONE" ? t("phoneCall") : b.locationType === "ONLINE" ? t("online") : b.locationType === "CUSTOMER_SITE" ? t("atCustomer") : t("atStudio", { address: `${site.street}, ${site.zip} ${site.city}` });
+  const place = b.meetingType === "PHONE" ? t("phoneCall") : b.locationType === "ONLINE" ? t("online") : b.locationType === "CUSTOMER_SITE" ? t("atCustomer") : t("atStudio", { address: visitAddress });
   return (
     <Frame kicker={t("yourBooking")} title={t(`s${state}`)} text={t(`s${state}text`)} good={state === "CONFIRMED"}>
       <dl className="sp-facts" aria-live="polite">
         <div><dt>{b.service}</dt><dd>{b.package}</dd></div>
         <div><dt>{t("when")}</dt><dd>{dayLong(b.startsAt, locale)}<br /><bdi dir="ltr">{timeOf(b.startsAt)} – {timeOf(b.endsAt)}</bdi> <small>({t("berlinTime")})</small></dd></div>
         <div><dt>{t("where")}</dt><dd>{place}</dd></div>
+        {b.price && Number(b.price.gross) > 0 && <div><dt>{t("price")}</dt><dd><bdi dir="ltr">{price(b.price.net, b.price.currency, locale)}</bdi> {t("net")}<br /><small>{t("inclVat", { gross: price(b.price.gross, b.price.currency, locale), rate: rate(b.price.taxRatePercent) })}</small></dd></div>}
         <div><dt>{t("reference")}</dt><dd><bdi dir="ltr">{b.reference}</bdi></dd></div>
       </dl>
       {message && <p className={message.bad ? "sp-error" : "sp-notice"} role={message.bad ? "alert" : "status"}>{message.text}</p>}
+      {state === "REQUEST" && b.offer && <p className="sp-notice">{b.offer.late ? t("offerLate") : t("confirmBy", { date: dayNumeric(b.offer.confirmBy) })}</p>}
+      {state === "REQUEST" && (
+        <section className="bk-after">
+          <h2 className="sp-h3">{t("after")}</h2>
+          <ol><li>{t("after1")}</li>{b.price && Number(b.price.gross) > 0 && <li>{t("after2")}</li>}<li>{t("after4")}</li></ol>
+          <a className="sp-second" href={whatsappHref(b.reference)} target="_blank" rel="noopener noreferrer">{t("whatsapp")}</a>
+        </section>
+      )}
       {b.meetingUrl && !over && <a className="sp-cta" href={b.meetingUrl} target="_blank" rel="noopener noreferrer"><Icon name="video" size={22} /><span>{t("joinMeet")}</span></a>}
       {state === "HELD" && <><button type="button" className="sp-cta" disabled={busy} onClick={() => void act({ action: "pay" }, null)}><Icon name="lock" size={22} /><span>{t("toPay")}</span></button><p className="sp-fine">{t("stripe")}</p></>}
       {state === "CONFIRMED" && mode === "view" && (b.canChange ? <div className="sp-pair"><button type="button" className="sp-second" onClick={() => { setMode("move"); setMessage(null); }}>{t("move")}</button><button type="button" className="sp-second" onClick={() => { setMode("cancel"); setMessage(null); }}>{t("cancel")}</button><p className="sp-fine">{t("changeUntil", { n: b.changeHours ?? 0 })}</p></div> : <p className="sp-fine">{t(b.changeHours === null ? "changeAsk" : "tooLate")} <a className="sp-link" href={whatsappHref(b.reference)}>{t("whatsapp")}</a></p>)}

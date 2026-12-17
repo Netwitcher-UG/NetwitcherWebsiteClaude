@@ -48,12 +48,12 @@ export default function UeberUnsPageAr() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="grid items-center gap-12 lg:grid-cols-[1.2fr_.8fr]">
             <Reveal>
-              <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-mint">
+              <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-mint-ink">
                 من نحن
               </p>
               <h1 className="text-3xl font-extrabold leading-tight tracking-tight md:text-5xl">
                 نحن استوديو يرى{" "}
-                <span className="text-mint">المحتوى كأداة للنمو والمبيعات</span>.
+                <span className="text-mint-ink">المحتوى كأداة للنمو والمبيعات</span>.
               </h1>
               <p className="mt-6 max-w-2xl text-base leading-relaxed text-ink-3 md:text-lg">
                 نتويتشر وكالة رقمية واستوديو محتوى من برلين. أسسنا نتويتشر لأننا رأينا
@@ -81,7 +81,7 @@ export default function UeberUnsPageAr() {
           <SectionHeading
             title={
               <>
-                لماذا يتكوّن شعارنا من <span className="text-mint">خمسة أسهم</span>؟
+                لماذا يتكوّن شعارنا من <span className="text-mint-ink">خمسة أسهم</span>؟
               </>
             }
             intro="كل سهم يمثل تخصصاً: تصميم مواقع، استراتيجية، محتوى، تصوير، وسائل التواصل الاجتماعي. منفردة هي أدوات. ومجتمعة تشكّل النجمة: تسويق يعمل كمنظومة واحدة. وهكذا نعمل بالضبط."
@@ -111,7 +111,7 @@ export default function UeberUnsPageAr() {
             {werte.map((wert, i) => (
               <Reveal key={wert.title} delay={(i % 2) * 0.08}>
                 <div className="h-full rounded border border-line bg-white p-8 backdrop-blur">
-                  <span className="font-heading text-2xl font-extrabold text-mint">
+                  <span className="font-heading text-2xl font-extrabold text-mint-ink">
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <h3 className="mt-3 font-heading text-lg font-bold">{wert.title}</h3>
@@ -127,7 +127,7 @@ export default function UeberUnsPageAr() {
       <section className="py-20 md:py-28">
         <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
           <Reveal>
-            <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-sun">
+            <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-sun-ink">
               صُنع في برلين
             </p>
             <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">

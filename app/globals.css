@@ -1,16 +1,25 @@
 @import "tailwindcss";
+@import "./tokens.css";
+@import "./chrome.css";
 
 @theme {
   /* ---------------------------------------------------------------
      Offizielle Netwitcher-Markenfarben.
      Exakt die Werte aus der Logo-Vektordatei (public/brand/star.svg),
-     damit Flächen, 3D-Licht und Logo nie auseinanderlaufen.
+     damit Flächen, 3D-Licht und Logo nie auseinanderlaufen. Dieselben Werte
+     stehen als --nw-* in tokens.css; scripts/design.test.mjs prüft beides.
      --------------------------------------------------------------- */
   --color-violet: #8b5cf6;
   --color-mint: #2ee6c8;
   --color-sky: #0fb9f2;
   --color-pink: #f468a8;
   --color-sun: #f5d33d;
+  /* The same hues for letters on a light ground (WCAG AA). The bright ones stay for surfaces, arrows and lines. */
+  --color-mint-ink: #0a6f5f;
+  --color-sky-ink: #07658a;
+  --color-pink-ink: #b3225f;
+  --color-sun-ink: #7a5c08;
+  --color-violet-ink: #6d35dd;
 
   /* Helle Premium-Bühne */
   --color-paper: #faf8ff;
@@ -45,8 +54,8 @@
      und Tajawal (ruhiger, fuer Fliesstext) sind die arabischen Pendants —
      aktiviert ueber [dir="rtl"] weiter unten, damit Deutsch unveraendert
      bleibt. */
-  --font-arabic-heading: var(--font-cairo), "Segoe UI", system-ui, sans-serif;
-  --font-arabic-body: var(--font-tajawal), "Segoe UI", system-ui, sans-serif;
+  --font-arabic-heading: var(--font-cairo-ar), var(--font-cairo-latin), "Segoe UI", system-ui, sans-serif;
+  --font-arabic-body: var(--font-tajawal-ar), var(--font-tajawal-latin), "Segoe UI", system-ui, sans-serif;
 
   --radius-card: 28px;
   --radius-pill: 999px;
@@ -274,9 +283,7 @@
 html[data-booking] [data-wa-fab],
 html[data-booking] [data-sticky-cta],
 html[data-lp-wa="off"] [data-wa-fab],
-html[data-lp-hero-cta] [data-wa-fab],
-html[data-lp-header="off"] [data-site-header],
-html[data-lp-footer="off"] [data-site-footer] {
+html[data-lp-hero-cta] [data-wa-fab] {
   display: none !important;
 }
 html[data-lp][dir="rtl"] [data-wa-fab] {

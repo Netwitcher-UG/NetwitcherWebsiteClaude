@@ -1,3 +1,5 @@
+import { cachedHub } from "./hub-cache";
+import { spPath, spPrefix, stillOpen } from "./service-path";
 import { cache } from "react";
 
 /**
@@ -15,6 +17,15 @@ export type Offer = {
   credits: Record<string, number> | null; revisions: number | null; deliveryDays: number | null; minTermMonths: number | null; cancelNoticeDays: number | null; needsReview: boolean; highlighted: boolean;
   /** Where this offer takes place. The Hub checks it again when somebody books. */
   location: Place | null; scope: string | null; bookable: boolean; payNow: boolean; campaign: { label: string; endsAt: string | null } | null;
+  /** The running promotion, written in the Hub. Missing while a Hub without promotion fields answers. */
+  promotion?: Promotion | null;
+};
+/** Why a price is lower for now, until when, and what has to happen by then. Every word and date comes from the Hub. */
+export type Promotion = {
+  title: string | null; text: string | null; badge: string | null; terms: string | null;
+  /** Last moment a request counts for this price. */ endsAt: string | null;
+  /** Last moment the team's confirmation counts. Null: the request alone keeps the price. */ confirmBy: string | null;
+  countdown: boolean;
 };
 export type Place = "STUDIO" | "CUSTOMER_SITE" | "ONLINE";
 export type SameBudget = { net: string; studio: string; onSite: string };
@@ -41,12 +52,11 @@ export type ServicePageData = {
 export type ServiceRef = { slug: string; locales: SpLocale[]; updatedAt: string | null; name: Partial<Record<SpLocale, string>> };
 export type Tracking = { meta: string | null; tiktok: string | null; ga4: string | null; ga4Server?: boolean };
 
+export { spPath, spPrefix, stillOpen };
 export const SP_LIST_TAG = "service-pages";
 export const spTag = (slug: string) => `service-page:${slug}`;
 export const SLUG = /^[a-z0-9-]{2,60}$/;
 
-export const spPrefix = (locale: SpLocale) => (locale === "de" ? "" : `/${locale}`);
-export const spPath = (locale: SpLocale, slug: string) => `${spPrefix(locale)}/${slug}`;
 
 const config = () => {
   const base = process.env.HUB_API_URL?.replace(/\/$/, "");
@@ -83,19 +93,26 @@ export const getServiceList = cache(async (): Promise<{ pages: ServiceRef[]; tra
 export class HubUnavailable extends Error {}
 
 /** An offer can end while a cached copy still carries it: from then on the regular price counts here as well. */
-export const currentOffer = (o: Offer, now: number): Offer => (o.sale && Date.parse(o.sale.endsAt) <= now ? { ...o, pricing: o.sale.regular, sale: null, savingPercent: null } : o);
-/** A campaign offer is gone with its last day, also from a cached copy. */
-export const stillOpen = (o: Offer, now: number) => !o.campaign?.endsAt || Date.parse(o.campaign.endsAt) > now;
+export const currentOffer = (o: Offer, now: number): Offer => (o.sale && Date.parse(o.sale.endsAt) <= now ? { ...o, pricing: o.sale.regular, sale: null, savingPercent: null, promotion: null } : o);
 /** A Hub that does not send places per offer yet means the one place of the service. */
 export const placed = (o: Offer, booking: { locationType: Place; bookable: boolean } | null): Offer => ({ ...o, location: o.location ?? booking?.locationType ?? null, scope: o.scope ?? null, bookable: o.bookable ?? Boolean(booking?.bookable), payNow: o.payNow ?? false, campaign: o.campaign ?? null });
 
 export const getServicePage = cache(async (slug: string, locale: SpLocale, industry: string, preview: string, offer = ""): Promise<ServicePageData | null> => {
   if (!SLUG.test(slug)) return null;
   const query = new URLSearchParams({ locale, ...(industry ? { industry } : {}), ...(preview ? { preview } : {}), ...(offer ? { offer } : {}) });
-  const r = await spHub(`service-pages/${slug}`, { query, ...(preview ? {} : { next: { revalidate: 300, tags: [spTag(slug)] } }) });
-  if (r?.status === 404) return null;
-  if (!r?.ok) throw new HubUnavailable();
-  const d = (await r.json()) as { page?: ServicePageData };
+  let d: { page?: ServicePageData };
+  if (preview) {
+    const r = await spHub(`service-pages/${slug}`, { query });
+    if (r?.status === 404) return null;
+    if (!r?.ok) throw new HubUnavailable();
+    d = (await r.json()) as typeof d;
+  } else {
+    const c = config();
+    if (!c) throw new HubUnavailable();
+    const r = await cachedHub(`${c.base}/api/public/website/service-pages/${slug}?${query}`, c.token, { revalidate: 300, tags: [spTag(slug)], timeout: 12000 }).catch(() => { throw new HubUnavailable(); });
+    if (!r.found) return null;
+    d = r.data as typeof d;
+  }
   if (!d.page) return null;
   const page = d.page;
   const now = Date.now();

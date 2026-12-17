@@ -3,10 +3,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/track";
+import { Pic } from "./Pic";
 
 import { embedOf, type Media } from "@/lib/landing-media";
 
 export type { Media };
+
+const HERO_SIZES = "(max-width: 1023px) 100vw, 720px";
 
 export function PlayBadge({ size = "lg" }: { size?: "lg" | "sm" }) {
   return (
@@ -50,7 +53,7 @@ export function MediaViewer({ items, index, onClose, onIndex, closeLabel }: { it
         {embed ? (
           <iframe src={embed} title={item.title || "Video"} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen className="size-full rounded-[18px] bg-black" />
         ) : (
-          <video key={item.src} src={item.src} poster={item.poster || undefined} controls autoPlay playsInline onLoadedMetadata={(e) => setMeasured({ src: item.src, vertical: e.currentTarget.videoHeight > e.currentTarget.videoWidth })} className="size-full rounded-[18px] bg-black object-contain">
+          <video key={item.src} src={item.src} onEnded={() => track("video_completed", { item: String(index + 1) })} poster={item.poster || undefined} controls autoPlay playsInline onLoadedMetadata={(e) => setMeasured({ src: item.src, vertical: e.currentTarget.videoHeight > e.currentTarget.videoWidth })} className="size-full rounded-[18px] bg-black object-contain">
             {item.captions && <track kind="captions" src={item.captions} label={captionName(item.captions)} default />}
           </video>
         )}
@@ -64,26 +67,44 @@ export function MediaViewer({ items, index, onClose, onIndex, closeLabel }: { it
   );
 }
 
+/** True once the page has loaded, unless the visitor asked for less motion or less data. */
+function useLoopAllowed(wanted: boolean) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (!wanted || saving || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // A moment after loading: one megabyte of film must not slow down price and button.
+    let wait = 0;
+    const start = () => { wait = window.setTimeout(() => setOn(true), 1500); };
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
+    return () => { window.clearTimeout(wait); window.removeEventListener("load", start); };
+  }, [wanted]);
+  return on;
+}
+
 /** Hero video card: poster (or muted loop) with play button and label; opens the player on click. */
-export function HeroVideo({ video, closeLabel, playLabel, compact }: { /** Lower on phones, so offer, price and button share the first screen. */ compact?: boolean; video: { src: string; poster: string; label: string; autoplay: boolean; captions?: string }; closeLabel: string; playLabel: string }) {
+export function HeroVideo({ video, closeLabel, playLabel, compact, captioned }: { /** The figure already carries a caption: the label is read out, not drawn over it. */ captioned?: boolean; /** Lower on phones, so offer, price and button share the first screen. */ compact?: boolean; video: { src: string; poster: string; label: string; autoplay: boolean; captions?: string }; closeLabel: string; playLabel: string }) {
   const [open, setOpen] = useState(false);
   const file = !embedOf(video.src);
+  const loop = useLoopAllowed(file && video.autoplay);
   return (
     <>
       <button type="button" onClick={() => { setOpen(true); track("video_played", { where: "hero" }); }} aria-label={video.label || playLabel} data-testid="hero-video" className={`group relative block w-full overflow-hidden bg-[var(--lp-ink,#1d1838)] sm:rounded-[var(--lp-radius-media,20px)] ${compact ? "aspect-[5/2] sm:aspect-video" : "aspect-video"}`}>
         {file && video.autoplay ? (
           <>
-            {video.poster && <img src={video.poster} alt="" className="absolute inset-0 size-full object-cover object-[50%_60%]" />}
-            <video src={video.src} poster={video.poster || undefined} autoPlay muted loop playsInline preload="metadata" className="absolute inset-0 size-full object-cover object-[50%_60%] motion-reduce:hidden" />
+            {video.poster && <Pic src={video.poster} alt="" first sizes={HERO_SIZES} className="absolute inset-0 size-full object-cover object-[50%_60%]" />}
+            {/* The picture stands in until the page has loaded; whoever asked for less motion or less data keeps it. */}
+            {loop && <video src={video.src} autoPlay muted loop playsInline className="absolute inset-0 size-full object-cover object-[50%_60%]" />}
           </>
         ) : video.poster ? (
-          <img src={video.poster} alt="" fetchPriority="high" className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-[1.02]" />
+          <Pic src={video.poster} alt="" first sizes={HERO_SIZES} className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-[1.02]" />
         ) : file ? (
           <video src={`${video.src}#t=0.5`} preload="metadata" muted playsInline className="absolute inset-0 size-full object-cover" />
         ) : null}
         <span className="absolute inset-0 bg-gradient-to-t from-black/25 to-transparent" />
         <span className="absolute inset-0 flex items-center justify-center transition group-hover:scale-105"><PlayBadge /></span>
-        {video.label && <span className="absolute bottom-3 start-3 rounded-[8px] bg-black/75 px-3 py-1.5 text-[0.9rem] font-bold text-white">{video.label}</span>}
+        {video.label && !captioned && <span className="absolute bottom-3 start-3 rounded-full bg-[rgba(21,10,51,.78)] px-3.5 py-1.5 text-[0.9rem] font-bold text-white">{video.label}</span>}
       </button>
       {open && <MediaViewer items={[{ src: video.src, poster: video.poster, title: video.label, captions: video.captions, orientation: "horizontal" }]} index={0} onIndex={() => undefined} onClose={() => setOpen(false)} closeLabel={closeLabel} />}
     </>
@@ -106,7 +127,7 @@ export function ReelsStrip({ items, headline, closeLabel }: { items: Media[]; he
             aria-label={m.title || headline}
             className={`group relative shrink-0 snap-start overflow-hidden rounded-[var(--lp-radius-media,14px)] bg-[var(--lp-ink,#1d1838)] ${items.length <= 2 ? "aspect-[4/5]" : m.orientation === "horizontal" ? "aspect-video w-[min(72vw,320px)] lg:w-auto" : "aspect-[9/16] w-[calc((100%-16px)/3)] min-w-[100px] lg:w-auto"}`}
           >
-            {m.poster ? <img src={m.poster} alt="" loading="lazy" className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105" /> : embedOf(m.src) ? null : <video src={`${m.src}#t=0.5`} preload="metadata" muted playsInline className="absolute inset-0 size-full object-cover" />}
+            {m.poster ? <Pic src={m.poster} alt="" sizes={items.length <= 2 ? "(max-width: 1023px) 50vw, 420px" : "(max-width: 1023px) 34vw, 320px"} className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105" /> : embedOf(m.src) ? null : <video src={`${m.src}#t=0.5`} preload="metadata" muted playsInline className="absolute inset-0 size-full object-cover" />}
             <span className="absolute inset-x-0 bottom-2.5 flex justify-center"><PlayBadge size="sm" /></span>
           </button>
         ))}

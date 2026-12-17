@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { ARROW_COLORS, ARROW_PATH } from "@/components/arrows";
 import { withLocale, type Locale } from "@/lib/i18n/locale";
 import { site, whatsappHref } from "@/lib/site";
@@ -561,7 +562,7 @@ function Flow({ locale = "de" }: { locale?: Locale }) {
                   <button
                     type="button"
                     onClick={submitWhatsapp}
-                    className="text-sm text-whatsapp underline underline-offset-4 transition-colors hover:text-ink"
+                    className="text-sm font-bold text-ink-2 underline underline-offset-4 transition-colors hover:text-ink"
                   >
                     {isAr ? "تفضل الإرسال عبر واتساب" : "Lieber per WhatsApp schicken"}
                   </button>

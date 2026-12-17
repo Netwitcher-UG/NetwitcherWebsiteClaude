@@ -4,7 +4,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { SiteConsent } from "@/components/SiteConsent";
-import { site } from "@/lib/site";
+import { postalAddress, site } from "@/lib/site";
 import { de as t } from "@/lib/i18n/dictionary";
 import "../globals.css";
 
@@ -84,11 +84,7 @@ const jsonLd = {
   url: site.url,
   email: site.email,
   telephone: site.phone,
-  address: {
-    "@type": "PostalAddress",
-    addressLocality: site.city,
-    addressCountry: "DE",
-  },
+  address: postalAddress,
   areaServed: ["Berlin", "Deutschland"],
   sameAs: [site.instagram, site.linkedin, site.tiktok],
   knowsAbout: [

@@ -1,61 +1,81 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Offer, Pricing, SpLocale } from "@/lib/service-pages";
-import { dayLong, isCalendar, isQuote, offerLine, price, rate, spText, timeOf, type T } from "@/lib/service-text";
-import { Details } from "./details";
-import { offersFor, PlaceSwitch, useFlow } from "./flow";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Offer, SpLocale } from "@/lib/service-pages";
+import { dayLong, isCalendar, isQuote, offerFacts, offerNote, price, spText, timeOf, type T } from "@/lib/service-text";
+import { Details, Review, problemsOf, type Errors, type Sale, type When } from "./details";
+import { offersFor, PlaceSwitch, useFlow, type Mode } from "./flow";
 import { Icon } from "./icons";
+import { PriceDisplay, TotalBox, totalOf } from "./price";
 import { SlotPicker, type SlotAnswer } from "./slots";
+import { readForm, writeForm, type Form } from "./store";
 import { track } from "./track";
 
 const cents = (v: string) => Math.round(Number(v) * 100);
-const money = (c: number) => (c / 100).toFixed(2);
+type Step = Exclude<Mode, "page" | "callback">;
+const STEP_TEXT = { choose: "stepPackage", time: "stepTime", details: "stepDetails", review: "stepReview" } as const;
 
-export type Total = { net: string; tax: string; gross: string; dueNow: string };
-
-/** For the screen only. The Hub computes the amount itself and refuses if this one differs. */
-function totalOf(offer: Offer, extras: Pricing[]): Total | null {
-  if (!offer.pricing) return null;
-  const add = offer.monthly ? [] : extras;
-  const net = cents(offer.pricing.net) + add.reduce((n, p) => n + cents(p.net), 0);
-  const tax = add.length ? Math.round((net * Number(offer.pricing.taxRatePercent)) / 100) : cents(offer.pricing.tax);
-  const gross = net + tax;
-  const full = cents(offer.pricing.dueNow) === cents(offer.pricing.gross);
-  const dueNow = full ? money(gross) : offer.paymentMode === "DEPOSIT_PERCENT" ? money(Math.round((gross * cents(offer.pricing.dueNow)) / cents(offer.pricing.gross))) : offer.pricing.dueNow;
-  return { net: money(net), tax: money(tax), gross: money(gross), dueNow };
-}
-
+/**
+ * The booking: one question per step, the choice and the price always in view.
+ * Every step is an entry in the browser's history, so Back behaves as expected.
+ * Nothing here decides a price, a free time or whether an offer still runs; the
+ * Hub checks all of that again when the request arrives.
+ */
 export function FlowView() {
   const f = useFlow();
-  const { page, mode, choice, setChoice, group, setGroup, preview, scope, setScope } = f;
+  const { page, mode, choice, setChoice, group, setGroup, preview, scope, setScope, extras, setExtras } = f;
   const locale = page.locale;
   const t = useMemo(() => spText(locale), [locale]);
   const offers = offersFor(page, page.groups.length ? group : null, f.place);
   const offer = offers.find((o) => o.alias === choice.alias) ?? null;
-  const [extras, setExtras] = useState<string[]>([]);
   const [slotMode, setSlotMode] = useState<"INSTANT" | "REQUEST">("INSTANT");
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ field: string; text: string } | null>(null);
   const [round, setRound] = useState(0);
+  const [form, setFormState] = useState<Form>(readForm);
+  const [errors, setErrors] = useState<Errors>({});
   const heading = useRef<HTMLHeadingElement>(null);
 
   const priced = page.extras.filter((e) => e.pricing);
-  const chosenExtras = priced.filter((e) => extras.includes(e.id));
+  const chosenExtras = offer && !offer.monthly ? priced.filter((e) => extras.includes(e.id)) : [];
   const calendar = offer ? isCalendar(offer) : page.flow === "BOOK_AND_PAY" || page.flow === "FREE_CONSULTATION";
   const free = offer?.flow === "FREE_CONSULTATION" || (offer?.pricing ? cents(offer.pricing.gross) === 0 : false);
   const quote = offer ? isQuote(offer) && !calendar : page.flow === "SCOPE_AND_QUOTE";
   // The Hub takes these without payment: a price to check, no online payment yet, or a calendar it could not read.
-  const request = !free && !quote && Boolean(offer && (offer.needsReview || (calendar && (offer.priceMode !== "FIXED" || slotMode === "REQUEST"))));
+  const request = !free && !quote && Boolean(offer && (offer.needsReview || !offer.payNow || (calendar && (offer.priceMode !== "FIXED" || slotMode === "REQUEST"))));
   const total = offer ? totalOf(offer, chosenExtras.map((e) => e.pricing!)) : null;
   const pays = Boolean(offer && total && !free && !quote && !request);
+  const sale: Sale = pays ? "pay" : free ? "free" : quote ? "quote" : "request";
+  const minutes = offer?.durationMinutes ? offer.durationMinutes + chosenExtras.reduce((n, e) => n + e.minutes, 0) : null;
+  const onSite = Boolean(offer && calendar && offer.location === "CUSTOMER_SITE");
+  const canPhone = free && Boolean(page.booking?.allowPhone);
+
+  const onlyOne = page.offers.length < 2 && !quote;
+  const steps: Step[] = free && calendar ? ["time", "details"] : [...(onlyOne && calendar ? [] : ["choose" as const]), ...(calendar ? ["time" as const] : []), "details", "review"];
+  // A reload or a shared address can name a step whose answers are missing: stay at the first open question.
+  const wanted: Mode = mode === "page" ? steps[0] : mode;
+  const step = ((): Step | "callback" => {
+    if (wanted === "callback" && offer) return "callback";
+    if (!offer || wanted === "callback" || !steps.includes(wanted)) return steps[0];
+    if (wanted !== "choose" && wanted !== "time" && calendar && !choice.start) return "time";
+    if (wanted === "review" && Object.keys(problemsOf(form, { onSite, phone: canPhone && form.phoneCall, legal: false }, t)).length) return "details";
+    return wanted;
+  })();
+  const at = steps.indexOf(step as Step);
 
   useEffect(() => {
     if (mode !== "page") heading.current?.focus({ preventScroll: true });
-  }, [mode]);
+  }, [mode, step]);
+
+  const setForm = (patch: Partial<Form>) => {
+    const next = { ...form, ...patch };
+    setFormState(next);
+    writeForm(next);
+    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !(k in patch))));
+  };
 
   const alias = offer?.alias ?? "";
-  const extraKey = extras.join(",");
+  const extraKey = chosenExtras.map((e) => e.id).join(",");
   const load = useCallback(
     async (from: string, to: string, signal: AbortSignal): Promise<SlotAnswer> => {
       const q = new URLSearchParams({ package: alias, from, to, extras: extraKey, ...(preview ? { preview } : {}) });
@@ -66,6 +86,7 @@ export function FlowView() {
   );
 
   const chooseOffer = (a: string) => {
+    if (a === choice.alias) return;
     setChoice({ alias: a });
     setProblem(null);
     setNotice(null);
@@ -77,286 +98,203 @@ export function FlowView() {
     setNotice(dropped ? t("timeDropped") : null);
     if (start) track("slot_selected", { packageAlias: alias, location: offer?.location });
   };
-
-  const next = () => {
-    const fail = (field: string, text: string) => {
-      setProblem({ field, text });
-      track("form_error", { detail: field });
-      document.getElementById(`sp-${field}`)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    };
-    const open = quote ? page.scope.find((s) => !scope[s.id]?.length) : undefined;
-    if (open) return fail(`scope-${open.id}`, t("pickScope"));
-    if (!offer) return fail("package", t("pickPackage"));
-    if (calendar && !choice.start) return fail("time", t("pickTime"));
-    setProblem(null);
-    f.go("details");
-  };
-
-  const tabs = quote ? [t("tabScope"), t("tabDetails")] : free ? [t("tabTime"), t("tabDetails")] : calendar ? [t("tabDate"), t(pays ? "tabPay" : "tabDetails")] : [t("tabPackage"), t(pays ? "tabPay" : "tabDetails")];
-  const error = (field: string) =>
-    problem?.field === field && (
-      <p className="sp-error" role="alert">
-        {problem.text}
-      </p>
-    );
-  const timeTitle = t(free ? "chooseCall" : page.slug === "podcast" ? "chooseStudio" : "chooseShoot");
-  // A reload on the second step has no choice yet: start with the first one.
-  const step = mode === "page" ? "choose" : mode === "details" && (!offer || (calendar && !choice.start)) ? "choose" : mode;
   const toggleScope = (id: string, value: string, multiple: boolean) => {
     const now = scope[id] ?? [];
     setProblem(null);
     setScope({ ...scope, [id]: !multiple ? [value] : now.includes(value) ? now.filter((v) => v !== value) : [...now, value] });
   };
+  const toggleExtra = (id: string) => {
+    setExtras(extras.includes(id) ? extras.filter((y) => y !== id) : [...extras, id]);
+    setNotice(null);
+  };
+  const fail = (field: string, text: string) => {
+    setProblem({ field, text });
+    track("form_error", { detail: field });
+    document.getElementById(`sp-${field}`)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+  const next = () => {
+    if (step === "choose") {
+      if (!offer) return fail("package", t("pickPackage"));
+      const open = quote ? page.scope.find((s) => !scope[s.id]?.length) : undefined;
+      if (open) return fail(`scope-${open.id}`, t("pickScope"));
+    }
+    if (step === "time" && !choice.start) return fail("time", t("pickTime"));
+    setProblem(null);
+    f.go(steps[at + 1]);
+  };
+  const taken = (why: "timeGone" | "placeMoved") => {
+    setChoice({ start: null });
+    setNotice(t(why));
+    setRound((n) => n + 1);
+    f.go("time");
+  };
+  const error = (field: string) => problem?.field === field && <p className="sp-error" role="alert">{problem.text}</p>;
+
+  const when: When = calendar && choice.start ? { day: dayLong(choice.start, locale), from: timeOf(choice.start), to: minutes ? timeOf(new Date(Date.parse(choice.start) + minutes * 60000).toISOString()) : null } : null;
+  const hint = pays ? t("stripe") : free ? t("freeHint") : quote ? t("quoteHint") : t(calendar ? "requestHint" : "orderHint");
+  const withSummary = step !== "callback" && offer !== null && !(free && step === "time");
+  const extraList = priced.length > 0 && !offer?.monthly && !free ? (
+    <fieldset className="sp-plain bk-extras">
+      <legend className="sp-h3">{t("extras")}</legend>
+      <div>
+        {priced.map((e) => (
+          <label key={e.id} className="sp-chip">
+            <input type="checkbox" checked={extras.includes(e.id)} onChange={() => toggleExtra(e.id)} />
+            <span>{e.name} <bdi dir="ltr">+ {price(e.pricing!.net, e.pricing!.currency, locale)}</bdi></span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  ) : null;
+  const shared = offer && { offer, sale, form, setForm, errors, setErrors, heading, onSite, canPhone, total, extras: chosenExtras.map((e) => ({ id: e.id, name: e.name })), onSlotTaken: taken };
 
   return (
-    <div className="sp-flow" data-single={!calendar || undefined} data-free={(free && offers.length === 1) || undefined}>
-      <div className="sp-flow-top">
-        <button type="button" className="sp-backlink" onClick={f.back}>
-          <Icon name="chevron" size={18} className="sp-back" />
-          {t("back")}
-        </button>
-        {step !== "callback" && (
-          <ol className="sp-tabs">
-            {tabs.map((label, i) => (
-              <li key={i} aria-current={(step === "details" ? 1 : 0) === i ? "step" : undefined}>
-                {label}
-              </li>
-            ))}
-          </ol>
+    <div className="bk" data-step={step} data-free={free || undefined} data-testid="booking">
+      {step === "callback"
+        ? <button type="button" className="sp-link bk-return" onClick={f.back}><Icon name="chevron" size={18} className="sp-back" />{t("back")}</button>
+        : <Progress steps={steps} at={at} t={t} go={f.go} />}
+
+      <div className="bk-grid" data-alone={withSummary ? undefined : true}>
+        {withSummary && offer && (
+          <Summary
+            offer={offer} t={t} locale={locale} when={when} calendar={calendar} priced={!free && !quote}
+            onPackage={steps.includes("choose") && step !== "choose" ? () => f.go("choose") : undefined}
+            onTime={when && step !== "time" ? () => f.go("time") : undefined}
+          >
+            {!free && !quote && total && <TotalBox offer={offer} total={total} charged={pays} extras={chosenExtras.map((e) => ({ name: e.name, net: e.pricing!.net }))} t={t} locale={locale} />}
+          </Summary>
+        )}
+        <div className="bk-main" key={step}>
+          {step === "choose" && (
+            <>
+              <h1 className="sp-h2" tabIndex={-1} ref={heading}>{t(quote ? "chooseProject" : "choosePackage")}</h1>
+              {f.linkNotice && <p className="sp-notice" role="status">{t(f.linkNotice === "gone" ? "linkGone" : "noMonthly")}</p>}
+              <PlaceSwitch legend={t("place")} labels={{ STUDIO: t("placeSTUDIO"), CUSTOMER_SITE: t("placeCUSTOMER_SITE") }} name="sp-flow-place" />
+              {page.groups.length > 0 && (
+                <fieldset className="sp-switch">
+                  <legend className="sr">{t("choosePackage")}</legend>
+                  {page.groups.map((g) => <label key={g.key}><input type="radio" name="sp-flow-group" checked={group === g.key} onChange={() => setGroup(g.key)} /><span>{g.label}</span></label>)}
+                </fieldset>
+              )}
+              <fieldset id="sp-package" className="sp-plain">
+                <legend className="sr">{t("choosePackage")}</legend>
+                <div className="bk-offers" key={`${f.place}-${group}`}>{offers.map((o) => <OfferOption key={o.alias} o={o} on={o.alias === choice.alias} pick={() => chooseOffer(o.alias)} t={t} locale={locale} />)}</div>
+                {error("package")}
+              </fieldset>
+              {quote && page.scope.map((s) => (
+                <fieldset key={s.id} id={`sp-scope-${s.id}`} className="sp-scope">
+                  <legend>{s.label}{s.multiple && <small>{t("multiple")}</small>}</legend>
+                  <div>{s.options.map((o) => <label key={o.value} className="sp-chip"><input type={s.multiple ? "checkbox" : "radio"} name={`scope-${s.id}`} checked={scope[s.id]?.includes(o.value) ?? false} onChange={() => toggleScope(s.id, o.value, s.multiple)} /><span>{o.label}</span></label>)}</div>
+                  {error(`scope-${s.id}`)}
+                </fieldset>
+              ))}
+              {!calendar && !quote && extraList}
+            </>
+          )}
+
+          {step === "time" && offer && (
+            <>
+              <div id="sp-time">
+                <SlotPicker
+                  load={load} loadKey={`${alias}|${extraKey}|${round}`} value={choice.start} onChange={pickTime} locale={locale} t={t} heading={heading}
+                  title={t(free ? "chooseCall" : page.slug === "podcast" ? "chooseStudio" : "chooseShoot")}
+                  onMode={setSlotMode} notice={notice ?? (f.placeNotice ? t("placeChanged") : null)} minutes={minutes}
+                  onLoaded={() => track("availability_view", { packageAlias: alias, location: offer.location, once: true })}
+                  onEmpty={() => track("no_slots", { packageAlias: alias })}
+                  onDay={() => track("date_selected", { packageAlias: alias, location: offer.location, once: true })}
+                />
+                {error("time")}
+              </div>
+              {extraList}
+              <p className="bk-call">{t("noFit")} <a href="#callback" className="sp-link" onClick={(e) => { e.preventDefault(); f.go("callback"); }}>{t("callback")}</a></p>
+            </>
+          )}
+
+          {(step === "details" || step === "callback") && shared && <Details {...shared} kind={step} onNext={() => f.go("review")} />}
+          {step === "review" && shared && <Review {...shared} when={when} calendar={calendar} canChoose={steps.includes("choose")} />}
+        </div>
+
+        {(step === "choose" || step === "time") && (
+          <div className="bk-do">
+            <div className="bk-do-in">
+              {step === "time" && when ? (
+                <p aria-live="polite"><b>{when.day}</b><bdi dir="ltr">{when.from}{when.to ? ` – ${when.to}` : ""}</bdi></p>
+              ) : step === "choose" && offer && total && !free && !quote ? (
+                <p><b>{offer.name}</b><span><bdi dir="ltr">{price(total.net, offer.pricing!.currency, locale)}</bdi> {t("net")}</span></p>
+              ) : null}
+              <button type="button" className="sp-cta" onClick={next}><span>{t(step === "choose" && calendar ? "toTime" : "toDetails")}</span><Icon name="chevron" size={20} className="sp-fwd" /></button>
+            </div>
+            {!(step === "choose" && calendar) && <small className="bk-hint">{hint}</small>}
+          </div>
         )}
       </div>
-
-      <div className="sp-choose" hidden={step !== "choose"}>
-        <div className="sp-col">
-          <PlaceSwitch legend={t("place")} labels={{ STUDIO: t("placeSTUDIO"), CUSTOMER_SITE: t("placeCUSTOMER_SITE") }} name="sp-flow-place" />
-          {page.groups.length > 0 && (
-            <fieldset className="sp-switch">
-              <legend className="sr">{t("choosePackage")}</legend>
-              {page.groups.map((g) => (
-                <label key={g.key}>
-                  <input type="radio" name="sp-flow-group" checked={group === g.key} onChange={() => setGroup(g.key)} />
-                  <span>{g.label}</span>
-                </label>
-              ))}
-            </fieldset>
-          )}
-          {f.linkNotice && (
-            <p className="sp-notice" role="status">
-              {t(f.linkNotice === "gone" ? "linkGone" : "noMonthly")}
-            </p>
-          )}
-          {quote &&
-            page.scope.map((s) => (
-              <fieldset key={s.id} id={`sp-scope-${s.id}`} className="sp-scope">
-                <legend>
-                  {s.label}
-                  {s.multiple && <small>{t("multiple")}</small>}
-                </legend>
-                <div>
-                  {s.options.map((o) => (
-                    <label key={o.value} className="sp-chip">
-                      <input type={s.multiple ? "checkbox" : "radio"} name={`scope-${s.id}`} checked={scope[s.id]?.includes(o.value) ?? false} onChange={() => toggleScope(s.id, o.value, s.multiple)} />
-                      <span>{o.label}</span>
-                    </label>
-                  ))}
-                </div>
-                {error(`scope-${s.id}`)}
-              </fieldset>
-            ))}
-          {free && offers.length === 1 ? (
-            <div className="sp-freehead">
-              <h1 className="sp-h2" tabIndex={-1} ref={heading}>
-                {offer?.name ?? page.name}
-              </h1>
-              <p>{offer?.summary}</p>
-            </div>
-          ) : (
-            <fieldset id="sp-package" className="sp-plain">
-              <legend>
-                <h1 className="sp-h2" tabIndex={-1} ref={heading}>
-                  {t(quote ? "chooseProject" : "choosePackage")}
-                </h1>
-              </legend>
-              <div className="sp-options">
-                {offers.map((o) => (
-                  <OfferOption key={o.alias} o={o} on={o.alias === choice.alias} pick={() => chooseOffer(o.alias)} line={offerLine(o, o.location ?? undefined, locale, 1)} t={t} locale={locale} />
-                ))}
-              </div>
-              {error("package")}
-            </fieldset>
-          )}
-          {priced.length > 0 && offer && !offer.monthly && !quote && (
-            <fieldset className="sp-plain">
-              <legend className="sp-h3">{t("extras")}</legend>
-              <div className="sp-options">
-                {priced.map((e) => (
-                  <label key={e.id} className="sp-option sp-extra">
-                    <input
-                      type="checkbox"
-                      checked={extras.includes(e.id)}
-                      onChange={() => {
-                        setExtras((x) => (x.includes(e.id) ? x.filter((y) => y !== e.id) : [...x, e.id]));
-                        setNotice(null);
-                      }}
-                    />
-                    <i aria-hidden="true">
-                      <Icon name="check" size={16} />
-                    </i>
-                    <span>
-                      <b>{e.name}</b>
-                    </span>
-                    <strong>
-                      <bdi dir="ltr">+ {price(e.pricing!.net, e.pricing!.currency, locale)}</bdi>
-                    </strong>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          )}
-        </div>
-        <div className="sp-col sp-col-side">
-          {calendar && offer && (
-            <div id="sp-time">
-              <SlotPicker
-                load={load}
-                loadKey={`${alias}|${extraKey}|${round}`}
-                value={choice.start}
-                onChange={pickTime}
-                locale={locale}
-                t={t}
-                title={timeTitle}
-                onMode={setSlotMode}
-                notice={notice ?? (f.placeNotice ? t("placeChanged") : null)}
-                minutes={offer.durationMinutes ? offer.durationMinutes + chosenExtras.reduce((n, e) => n + e.minutes, 0) : null}
-                onLoaded={() => track("availability_view", { packageAlias: alias, once: true })}
-                onEmpty={() => track("no_slots", { packageAlias: alias })}
-              />
-              {error("time")}
-              <p className="sp-small">
-                {t("noFit")}{" "}
-                <a
-                  href="#callback"
-                  className="sp-link"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    f.go("callback");
-                  }}
-                >
-                  {t("callback")}
-                </a>
-              </p>
-            </div>
-          )}
-          <div className="sp-sum">
-            {offer && !free && total && <TotalBox offer={offer} total={total} charged={pays} t={t} locale={locale} />}
-            {calendar && choice.start && offer && (
-              <p className="sp-chosen">
-                <small>{t("yourTime")}</small>
-                {dayLong(choice.start, locale)}{locale === "ar" ? "، " : ", "}
-                <bdi dir="ltr">
-                  {timeOf(choice.start)}
-                  {offer.durationMinutes ? ` – ${timeOf(new Date(Date.parse(choice.start) + (offer.durationMinutes + chosenExtras.reduce((n, e) => n + e.minutes, 0)) * 60000).toISOString())}` : ""}
-                </bdi>{" "}
-                <small>{t("berlinTime")}</small>
-              </p>
-            )}
-            <button type="button" className="sp-cta" onClick={next}>
-              {pays && <Icon name="lock" size={22} />}
-              <span>{t(pays ? "toPay" : "toDetails")}</span>
-            </button>
-            <p className="sp-fine">{pays ? t("stripe") : free ? t("freeHint") : quote ? t("quoteHint") : request ? t(calendar ? "requestHint" : "orderHint") : null}</p>
-          </div>
-        </div>
-      </div>
-
-      {offer && step !== "choose" && (
-        <Details
-          key={step}
-          kind={step === "callback" ? "callback" : "details"}
-          offer={offer}
-          extras={chosenExtras.map((e) => ({ id: e.id, name: e.name }))}
-          total={total}
-          kindOfSale={pays ? "pay" : free ? "free" : quote ? "quote" : "request"}
-          heading={heading}
-          onSlotTaken={(why) => {
-            setChoice({ start: null });
-            setNotice(t(why));
-            setRound((n) => n + 1);
-            f.back();
-          }}
-        />
-      )}
       {preview && <p className="sp-fine">{t("previewNote")}</p>}
     </div>
   );
 }
 
-function OfferOption({ o, on, pick, line, t, locale }: { o: Offer; on: boolean; pick: () => void; line: string; t: T; locale: SpLocale }) {
-  const join = locale === "ar" ? "، " : ", ";
+function Progress({ steps, at, t, go }: { steps: Step[]; at: number; t: T; go: (s: Step) => void }) {
   return (
-    <label className="sp-option">
-      <input type="radio" name="sp-offer" checked={on} onChange={pick} />
-      <i aria-hidden="true">
-        <Icon name="check" size={18} />
-      </i>
-      <span>
-        <b>{o.summary || o.name}</b>
-        <small>{o.summary ? [o.name, line].filter(Boolean).join(join) : line}</small>
-      </span>
-      <strong>
-        {o.priceMode === "QUOTE" || !o.pricing ? (
-          <small>{t("onRequest")}</small>
-        ) : (
-          <>
-            {o.priceMode === "FROM" && <small>{t("from")}</small>}
-            {o.sale && (
-              <s>
-                <span className="sr">{t("regular")} </span>
-                <bdi dir="ltr">{price(o.sale.regular.net, o.pricing.currency, locale)}</bdi>
-              </s>
-            )}
-            <bdi dir="ltr">{price(o.pricing.net, o.pricing.currency, locale)}</bdi>
-            <small>{o.monthly ? `${t("net")} ${t("perMonth")}` : t("net")}</small>
-          </>
-        )}
-      </strong>
-    </label>
+    <nav className="bk-steps" aria-label={t("bookingSteps")}>
+      <p className="sr" role="status">{t("stepOf", { n: at + 1, m: steps.length })}: {t(STEP_TEXT[steps[at]])}</p>
+      <ol>
+        {steps.map((s, i) => {
+          const inside = <><i>{i < at ? <Icon name="check" size={15} /> : i + 1}</i><span>{t(STEP_TEXT[s])}</span></>;
+          return <li key={s} data-state={i < at ? "done" : i === at ? "now" : "next"} aria-current={i === at ? "step" : undefined}>{i < at ? <button type="button" onClick={() => go(s)}>{inside}</button> : <div>{inside}</div>}</li>;
+        })}
+      </ol>
+    </nav>
   );
 }
 
-export function TotalBox({ offer, total, charged, t, locale }: { offer: Offer; total: Total; charged: boolean; t: T; locale: SpLocale }) {
-  const c = offer.pricing!.currency;
-  const p = (v: string) => <bdi dir="ltr">{price(v, c, locale)}</bdi>;
-  const rest = cents(total.gross) - cents(total.dueNow);
+function OfferOption({ o, on, pick, t, locale }: { o: Offer; on: boolean; pick: () => void; t: T; locale: SpLocale }) {
+  const facts = offerFacts(o, locale);
   return (
-    <div className="sp-total">
-      <dl>
-        <div>
-          <dt>{t("netLine")}</dt>
-          <dd>{p(total.net)}</dd>
-        </div>
-        <div>
-          <dt>{t("vatLine", { rate: rate(offer.pricing!.taxRatePercent) })}</dt>
-          <dd>{p(total.tax)}</dd>
-        </div>
-        {charged && rest > 0 && (
-          <div>
-            <dt>{t("rest")}</dt>
-            <dd>{p(money(rest))}</dd>
-          </div>
-        )}
-        <div className="sp-due">
-          <dt>{t(charged ? "today" : offer.priceMode === "FIXED" ? "total" : "from")}</dt>
-          <dd>{p(charged ? total.dueNow : total.gross)}</dd>
-        </div>
-      </dl>
-      {offer.monthly && (
-        <p>
-          {t("thenMonthly", { price: price(total.gross, c, locale) })}
-          {offer.minTermMonths ? ` ${t("minTerm", { n: offer.minTermMonths })}` : ""}
-          {offer.cancelNoticeDays ? ` ${t("cancelNotice", { n: offer.cancelNoticeDays })}` : ""}
-        </p>
+    <div className="bk-offer" data-on={on || undefined}>
+      <label>
+        <input type="radio" name="sp-offer" checked={on} onChange={pick} />
+        <i aria-hidden="true"><Icon name="check" size={16} /></i>
+        <span className="bk-offer-text"><b>{o.name}</b><small>{facts.length ? facts.join(" · ") : o.summary}</small></span>
+        <PriceDisplay o={o} locale={locale} t={t} small />
+      </label>
+      {o.deliverables.length > 0 && (
+        <details>
+          <summary>{t("packageHas")}<Icon name="plus" size={18} /></summary>
+          <ul className="sp-ticks">{o.deliverables.map((d) => <li key={d}><Icon name="check" size={18} />{d}</li>)}</ul>
+          {o.exclusions.length > 0 && <><p className="bk-not">{t("notIncluded")}</p><ul className="sp-ticks sp-not">{o.exclusions.map((d) => <li key={d}><Icon name="minus" size={18} />{d}</li>)}</ul></>}
+        </details>
       )}
     </div>
+  );
+}
+
+/** Beside the steps on a wide screen; one line that opens on a phone. */
+function Summary({ offer, t, locale, when, calendar, priced, onPackage, onTime, children }: { offer: Offer; t: T; locale: SpLocale; when: When; calendar: boolean; priced: boolean; onPackage?: () => void; onTime?: () => void; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const facts = offerFacts(offer, locale);
+  const note = priced ? offerNote(offer, locale) : null;
+  const c = offer.pricing?.currency;
+  return (
+    <section className="bk-sum" data-open={open || undefined} aria-label={t("summary")}>
+      <button type="button" className="bk-sum-bar" aria-expanded={open} aria-controls="bk-sum-body" onClick={() => setOpen((x) => !x)}>
+        <span><b>{offer.name}</b><small>{when ? <>{when.day}{locale === "ar" ? "، " : ", "}<bdi dir="ltr">{when.from}</bdi></> : facts.join(" · ")}</small></span>
+        {priced && offer.pricing && <strong><bdi dir="ltr">{price(offer.pricing.net, c, locale)}</bdi>{offer.sale && <s><bdi dir="ltr">{price(offer.sale.regular.net, c, locale)}</bdi></s>}</strong>}
+        <Icon name="chevron" size={18} className="bk-turn" />
+      </button>
+      <div className="bk-sum-body" id="bk-sum-body">
+        <div className="bk-sum-row">
+          <div><h2>{offer.name}</h2><p>{facts.length ? facts.join(" · ") : offer.summary}</p></div>
+          {onPackage && <button type="button" className="sp-link" onClick={onPackage}>{t("change")}<span className="sr">: {t("stepPackage")}</span></button>}
+        </div>
+        {calendar && (
+          <div className="bk-sum-row">
+            <div><h3>{t("stepTime")}</h3>{when ? <p>{when.day}<br /><bdi dir="ltr">{when.from}{when.to ? ` – ${when.to}` : ""}</bdi> <small>{t("berlinTime")}</small></p> : <p>{t("noTimePicked")}</p>}</div>
+            {onTime && <button type="button" className="sp-link" onClick={onTime}>{t("change")}<span className="sr">: {t("stepTime")}</span></button>}
+          </div>
+        )}
+        {children}
+        {note && <p className="bk-note">{note}</p>}
+      </div>
+    </section>
   );
 }

@@ -5,7 +5,7 @@ export function SectionHeading({
   title,
   intro,
   align = "center",
-  eyebrowColor = "text-mint",
+  eyebrowColor = "text-mint-ink",
   as: Tag = "h2",
 }: {
   eyebrow?: string;

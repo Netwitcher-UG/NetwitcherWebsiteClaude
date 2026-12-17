@@ -31,6 +31,7 @@ const M = {
   chooseQuote: ["اطلب عرض سعر", "Angebot anfragen", "Ask for a quote"],
   offersTitle: ["الباقات والأسعار", "Pakete und Preise", "Packages and prices"],
   offersQuote: ["الأسعار للبداية. السعر النهائي بيوصلك بعرض مكتوب بعد ما نعرف التفاصيل.", "Startpreise. Den Endpreis bekommen Sie als schriftliches Angebot, sobald wir die Details kennen.", "Starting prices. You get the final price as a written quote once we know the details."],
+  inPackage: ["شو بتشمل الباقة؟", "Was ist im Paket enthalten?", "What is in the package?"],
   notIncluded: ["مو مشمول", "Nicht enthalten", "Not included"],
   included: ["شو مشمول", "Das ist enthalten", "What is included"],
   steps: ["كيف بتمشي", "So läuft es ab", "How it works"],
@@ -104,6 +105,41 @@ const M = {
   multiple: ["فيك تختار أكتر من جواب", "Mehrere Antworten möglich", "Choose as many as apply"],
   linkGone: ["الباقة يلي بالرابط ما عادت متوفرة. هي الباقات المتاحة هلق.", "Das Paket aus dem Link gibt es nicht mehr. Das sind die aktuellen Pakete.", "The package in your link is no longer available. These are the current ones."],
   noMonthly: ["ما في اشتراك شهري لهالخدمة هلق. الأسعار لمرة وحدة.", "Für diese Leistung gibt es derzeit kein Monatspaket. Die Preise gelten einmalig.", "There is no monthly plan for this service right now. Prices are one-off."],
+  // Booking in four steps
+  stepPackage: ["الباقة", "Paket", "Package"],
+  stepTime: ["الموعد", "Termin", "Date"],
+  stepDetails: ["بياناتك", "Ihre Daten", "Your details"],
+  stepReview: ["المراجعة", "Prüfen", "Review"],
+  stepOf: ["خطوة {n} من {m}", "Schritt {n} von {m}", "Step {n} of {m}"],
+  bookingSteps: ["خطوات الحجز", "Schritte der Buchung", "Booking steps"],
+  toTime: ["اختار الموعد", "Termin wählen", "Choose a date"],
+  toReview: ["راجع طلبك", "Angaben prüfen", "Review your request"],
+  reviewTitle: ["راجع طلبك قبل ما تبعته", "Bitte prüfen Sie Ihre Anfrage", "Check your request before you send it"],
+  reviewTitlePay: ["راجع طلبك قبل الدفع", "Bitte prüfen Sie Ihre Buchung", "Check your booking before you pay"],
+  contactData: ["بيانات التواصل", "Kontaktdaten", "Contact details"],
+  after: ["شو بصير بعد ما تبعت الطلب؟", "Wie geht es nach der Anfrage weiter?", "What happens after you send it?"],
+  after1: ["منراجع الموعد ومنأكدلك ياه عالإيميل. لحد وقتها هو طلب، مو حجز مثبّت.", "Wir prüfen den Termin und bestätigen ihn per E-Mail. Bis dahin ist es eine Anfrage, keine feste Buchung.", "We check the date and confirm it by email. Until then it is a request, not a fixed booking."],
+  after2: ["الدفع بعد التأكيد. هلق ما بينسحب شي.", "Bezahlt wird erst nach der Bestätigung. Jetzt wird nichts abgebucht.", "You pay after the confirmation. Nothing is charged now."],
+  after4: ["هي الصفحة بتورجيك دايماً وين صار طلبك. احفظ الرابط.", "Diese Seite zeigt immer den aktuellen Stand. Speichern Sie den Link.", "This page always shows the current status. Save the link."],
+  offerLate: ["مدة العرض خلصت قبل ما يتأكّد الموعد. منحكي معك بالسعر قبل ما نثبّت شي.", "Die Angebotsfrist ist vorbei, bevor der Termin bestätigt wurde. Wir klären den Preis mit Ihnen, bevor etwas fest ist.", "The offer ended before the date was confirmed. We will agree the price with you before anything is fixed."],
+  promoBy: ["أكّد موعدك لغاية {date}", "Termin bis {date} bestätigen lassen", "Get your date confirmed by {date}"],
+  privacyDoc: ["سياسة الخصوصية", "Datenschutzerklärung", "privacy policy (German)"],
+  after3: ["بيوصلك رابط خاص لموعدك، وفيه بتشوف حالة الطلب.", "Sie bekommen einen persönlichen Link, auf dem Sie den Stand der Anfrage sehen.", "You get a personal link that shows the status of your request."],
+  summary: ["طلبك", "Ihre Auswahl", "Your choice"],
+  showSummary: ["تفاصيل السعر", "Preis und Details", "Price and details"],
+  packageHas: ["شو بتشمل الباقة؟", "Was ist im Paket enthalten?", "What is in the package?"],
+  save: ["وفّر {amount}", "Sie sparen {amount}", "Save {amount}"],
+  offerPrice: ["سعر العرض", "Aktionspreis", "Offer price"],
+  offerBadge: ["عرض", "Aktion", "Offer"],
+  confirmBy: ["السعر بيثبت إذا تأكّد الموعد لغاية {date}. الطلب لحاله ما بيثبّت السعر.", "Der Preis gilt, wenn der Termin bis {date} bestätigt ist. Die Anfrage allein sichert ihn nicht.", "The price applies if the date is confirmed by {date}. A request alone does not secure it."],
+  saleUntil: ["سعر العرض لغاية {date}.", "Aktionspreis bis {date}.", "Offer price until {date}."],
+  offerOver: ["خلص العرض هلق. هاد السعر الحالي.", "Die Aktion ist gerade zu Ende gegangen. Das ist der aktuelle Preis.", "The offer has just ended. This is the current price."],
+  noTimePicked: ["لسا ما اخترت موعد", "Noch kein Termin gewählt", "No date chosen yet"],
+  moreTimes: ["كل المواعيد", "Alle Termine", "All dates"],
+  videoMany: ["{n} فيديوهات", "{n} Videos", "{n} videos"],
+  details: ["التفاصيل", "Details", "Details"],
+  compareAll: ["كل الباقات", "Alle Pakete", "All packages"],
+  restored: ["كمّلنا من محل ما وقفت.", "Wir machen dort weiter, wo Sie waren.", "We continue where you left off."],
   // Form
   name: ["الاسم الكامل", "Vor- und Nachname", "Full name"],
   email: ["الإيميل", "E-Mail", "Email"],
@@ -210,8 +246,8 @@ const M = {
   videos: ["فيديوهات", "Videos", "videos"], shoots: ["جلسات تصوير", "Drehs", "shoots"], designs: ["تصاميم", "Designs", "designs"], posts: ["منشورات", "Beiträge", "posts"], products: ["منتجات", "Produkte", "products"],
   // Consent
   place: ["وين بدك التصوير؟", "Wo soll gedreht werden?", "Where should we shoot?"],
-  placeSTUDIO: ["بالاستوديو", "Im Studio", "In the studio"],
-  placeCUSTOMER_SITE: ["عند العميل", "Vor Ort", "At your place"],
+  placeSTUDIO: ["بالاستوديو", "Im Studio", "In studio"],
+  placeCUSTOMER_SITE: ["عندك", "Bei Ihnen vor Ort", "At your location"],
   placeONLINE: ["أونلاين", "Online", "Online"],
   placeChanged: ["غيّرت المكان، فتغيّر السعر والمواعيد. اختار موعد جديد.", "Der Ort ist neu, damit auch Preis und Termine. Bitte wählen Sie eine neue Zeit.", "The place changed, and so did price and times. Please choose a new time."],
   placeMoved: ["تغيّر مكان هالعرض. شوف السعر والموعد من جديد.", "Der Ort dieses Angebots hat sich geändert. Bitte prüfen Sie Preis und Termin.", "The place of this offer has changed. Please check price and time again."],
@@ -241,7 +277,7 @@ const M = {
   zoneIn: ["بتوقيت {z}", "Zeit in {z}", "{z} time"],
   zoneBerlin: ["ببرلين: {t}", "In Berlin: {t}", "In Berlin: {t}"],
   consentTitle: ["بتسمحلنا نقيس الإعلانات؟", "Dürfen wir Werbung messen?", "May we measure our ads?"],
-  consentText: ["إذا وافقت، منستخدم {tools} لنعرف أي إعلان جابك. بدون موافقتك ما بيشتغلوا، والموقع بيمشي متل ما هو.", "Mit Ihrem Ja nutzen wir {tools}, um zu sehen, welche Anzeige wirkt. Ohne Ihr Ja bleibt das aus, die Seite funktioniert genauso.", "If you agree, we use {tools} to see which ad brought you here. Without it nothing runs and the site works the same."],
+  consentText: ["بموافقتك منستخدم {tools} لنعرف أي إعلان جابك. بدونها الموقع بيمشي عادي.", "Mit Ihrem Ja nutzen wir {tools}, um zu sehen, welche Anzeige wirkt. Ohne Ja funktioniert alles genauso.", "With your OK we use {tools} to see which ad brought you here. Without it everything works the same."],
   consentYes: ["موافق", "Zustimmen", "Agree"],
   consentNo: ["لا، شكراً", "Ablehnen", "Decline"],
   consentNow: ["اختيارك هلق: {state}", "Ihre Wahl: {state}", "Your choice: {state}"],
@@ -275,6 +311,8 @@ export const timeOf = (iso: string, zone = BERLIN) => new Intl.DateTimeFormat("d
 /** "Istanbul" for "Europe/Istanbul", in the reader's language where the browser knows it. */
 export const zoneName = (zone: string) => zone.split("/").pop()!.replace(/_/g, " ");
 export const dayLong = (iso: string, locale: SpLocale, zone = BERLIN) => fmt(locale, { timeZone: zone, weekday: "long", day: "numeric", month: "long" }).format(new Date(iso));
+/** "Fr. 18.12." for places where three dates stand side by side. */
+export const dayShort = (iso: string, locale: SpLocale, zone = BERLIN) => `${fmt(locale, { timeZone: zone, weekday: locale === "ar" ? "long" : "short" }).format(new Date(iso))} ${new Intl.DateTimeFormat("de-DE", { timeZone: zone, day: "2-digit", month: "2-digit" }).format(new Date(iso))}`;
 export const dateLong = (iso: string, locale: SpLocale) => fmt(locale, { day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
 export const weekday = (iso: string, locale: SpLocale) => fmt(locale, { weekday: locale === "ar" ? "long" : "short" }).format(new Date(iso)).replace(/\.$/, "");
 /** Two letters in German and English; Arabic names without the article fit the same column. */
@@ -307,3 +345,33 @@ export function offerLine(o: Offer, locationType: keyof typeof PLACE | undefined
 }
 export const isCalendar = (o: Pick<Offer, "flow">) => o.flow === "BOOK_AND_PAY" || o.flow === "FREE_CONSULTATION";
 export const isQuote = (o: Pick<Offer, "flow" | "priceMode">) => o.flow === "SCOPE_AND_QUOTE" || o.priceMode !== "FIXED";
+
+const num = (n: number, locale: SpLocale) => n.toLocaleString(locale === "en" ? "en-GB" : "de-DE", { maximumFractionDigits: 1 });
+/** What the running offer saves against the regular net price. Counted in cents, never typed. */
+export function savingOf(o: Pick<Offer, "pricing" | "sale">): { amount: string; percent: number } | null {
+  if (!o.sale || !o.pricing) return null;
+  const was = Math.round(Number(o.sale.regular.net) * 100);
+  const less = was - Math.round(Number(o.pricing.net) * 100);
+  return less > 0 ? { amount: (less / 100).toFixed(2), percent: Math.round((less / was) * 1000) / 10 } : null;
+}
+export const percent = (n: number, locale: SpLocale) => `−${num(n, locale)}${locale === "de" ? "\u00a0" : ""}%`;
+
+/** "5 Videos": Arabic counts 3 to 10 in the plural, everything above in the singular. */
+export const pieces = (n: number, locale: SpLocale) => spText(locale)(locale === "ar" && n >= 3 && n <= 10 ? "videoMany" : "pieces", { n });
+
+/** The facts of an offer in a fixed order: how much, how long, where. From fields, never from free text. */
+export function offerFacts(o: Offer, locale: SpLocale): string[] {
+  const t = spText(locale);
+  // The service's own word for what comes out (reels, photos, designs) stands in its first matching deliverable.
+  const own = o.count ? o.deliverables.find((d) => d.length < 42 && new RegExp(`(^|\\D)${o.count}(\\D|$)`).test(d)) : undefined;
+  return [own ?? (o.count ? pieces(o.count, locale) : null), isCalendar(o) && o.durationMinutes ? duration(o.durationMinutes, locale) : null, isCalendar(o) && o.location && o.location !== "ONLINE" ? t(`place${o.location}`) : null].filter((x): x is string => Boolean(x));
+}
+/** 31.12.2026, in Berlin. An end at midnight belongs to the day before it. */
+export const dayNumeric = (iso: string) => new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: BERLIN }).format(new Date(Date.parse(iso) - 1000));
+/** The one honest sentence under an offer price. */
+export function offerNote(o: Offer, locale: SpLocale): string | null {
+  if (!o.sale) return null;
+  const t = spText(locale);
+  const by = o.promotion?.confirmBy;
+  return by ? t("confirmBy", { date: dayNumeric(by) }) : t("saleUntil", { date: dayNumeric(o.promotion?.endsAt ?? o.sale.endsAt) });
+}
