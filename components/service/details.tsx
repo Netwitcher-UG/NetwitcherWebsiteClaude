@@ -165,6 +165,7 @@ export function Details({ kind, onNext, ...s }: Shared & { kind: "details" | "ca
     <form ref={form} className="bk-form" onSubmit={submit} noValidate>
       <h1 className="sp-h2" tabIndex={-1} ref={heading}>{t(callback ? "callbackTitle" : "stepDetails")}</h1>
       {canPhone && !callback && <Radios legend={t("meetingHow")} name="meeting" value={v.phoneCall ? "PHONE" : "MEET"} onChange={(x) => set({ phoneCall: x === "PHONE" })} options={[["PHONE", t("byPhone"), "phone"], ["MEET", t("meet"), "video"]]} />}
+      {!direct && <Radios legend={t("buyer")} name="buyer" value={v.business ? "b" : "c"} onChange={(x) => set({ business: x === "b" })} options={[["b", t("business")], ["c", t("consumer")]]} />}
       <div className="bk-fields">
         <Field label={t("name")} error={errors.name}>{input("name", { autoComplete: "name", enterKeyHint: "next" })}</Field>
         <Field label={t("email")} hint={callback ? undefined : t("emailHint")} error={errors.email}>{input("email", { type: "email", inputMode: "email", autoComplete: "email", autoCapitalize: "none", spellCheck: false, dir: "ltr", enterKeyHint: "next" })}</Field>
@@ -173,7 +174,6 @@ export function Details({ kind, onNext, ...s }: Shared & { kind: "details" | "ca
         {onSite && !callback && <div className="bk-wide"><Field label={t("address")} error={errors.address}>{input("address", { autoComplete: "street-address" })}</Field></div>}
         <div className="bk-wide"><Field label={t(free ? "topic" : "note")} optional={t("optional")}><textarea name="note" rows={3} maxLength={1000} value={v.note} onChange={(e) => set({ note: e.target.value })} /></Field></div>
       </div>
-      {!direct && <Radios legend={t("buyer")} name="buyer" value={v.business ? "b" : "c"} onChange={(x) => set({ business: x === "b" })} options={[["b", t("business")], ["c", t("consumer")]]} />}
       <div className="sp-trap" aria-hidden="true"><label>Website<input name="website_url" tabIndex={-1} autoComplete="off" value={v.trap} onChange={(e) => set({ trap: e.target.value })} /></label></div>
       {free && !callback && <Legal s={s} t={t} />}
       {message && <p className="sp-error" role="alert">{message}</p>}
@@ -220,6 +220,12 @@ export function Review({ when, calendar, canChoose, ...s }: Shared & { when: Whe
         {quote && page.scope.filter((x) => scope[x.id]?.length).map((x) => row(x.label, scope[x.id].map((y) => x.options.find((o) => o.value === y)?.label).join(join), () => go("choose")))}
         {row(t("contactData"), <>{v.name}{v.business && v.company ? `${join}${v.company}` : ""}<br /><bdi dir="ltr">{v.email}</bdi>{v.phone && <><br /><bdi dir="ltr">{v.phone}</bdi></>}</>, toDetails)}
         {v.note.trim() && row(t("note"), <span className="bk-said">{v.note}</span>, toDetails)}
+        {total && !quote && offer.pricing && (
+          <div className="bk-row bk-row-total">
+            <dt>{t(pays ? "today" : offer.priceMode === "FIXED" ? "total" : "from")}</dt>
+            <dd><b><bdi dir="ltr">{price(pays ? total.dueNow : total.gross, offer.pricing.currency, locale)}</bdi></b><br /><small><bdi dir="ltr">{price(total.net, offer.pricing.currency, locale)}</bdi> {t("net")}</small></dd>
+          </div>
+        )}
       </dl>
       {sale === "request" && (
         <section className="bk-after">
@@ -257,7 +263,7 @@ function Legal({ s, t }: { s: Shared; t: T }) {
 export function Field({ label, optional, hint, error, children }: { label: string; optional?: string; hint?: string; error?: string; children: ReactElement<Record<string, unknown>> }) {
   const id = useId();
   return (
-    <div className="sp-field">
+    <div className="sp-field" data-optional={optional ? true : undefined}>
       <label htmlFor={id}>{label}{optional && <small>{optional}</small>}</label>
       {cloneElement(children, { id, "aria-invalid": error ? true : undefined, "aria-describedby": error ? `${id}-e` : hint ? `${id}-h` : undefined })}
       {hint && !error && <small id={`${id}-h`}>{hint}</small>}

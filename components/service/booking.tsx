@@ -157,7 +157,7 @@ export function FlowView() {
       <div className="bk-grid" data-alone={withSummary ? undefined : true}>
         {withSummary && offer && (
           <Summary
-            offer={offer} t={t} locale={locale} when={when} calendar={calendar} priced={!free && !quote}
+            offer={offer} t={t} locale={locale} when={when} calendar={calendar} priced={!free && !quote} image={page.thumb}
             onPackage={steps.includes("choose") && step !== "choose" ? () => f.go("choose") : undefined}
             onTime={when && step !== "time" ? () => f.go("time") : undefined}
           >
@@ -205,6 +205,7 @@ export function FlowView() {
                 />
                 {error("time")}
               </div>
+              {request && <p className="bk-held">{t("notHeld")}</p>}
               {extraList}
               <p className="bk-call">{t("noFit")} <a href="#callback" className="sp-link" onClick={(e) => { e.preventDefault(); f.go("callback"); }}>{t("callback")}</a></p>
             </>
@@ -236,7 +237,7 @@ export function FlowView() {
 function Progress({ steps, at, t, go }: { steps: Step[]; at: number; t: T; go: (s: Step) => void }) {
   return (
     <nav className="bk-steps" aria-label={t("bookingSteps")}>
-      <p className="sr" role="status">{t("stepOf", { n: at + 1, m: steps.length })}: {t(STEP_TEXT[steps[at]])}</p>
+      <p className="bk-now" role="status"><span>{t("stepOf", { n: at + 1, m: steps.length })}</span> <b>{t(STEP_TEXT[steps[at]])}</b></p>
       <ol>
         {steps.map((s, i) => {
           const inside = <><i>{i < at ? <Icon name="check" size={15} /> : i + 1}</i><span>{t(STEP_TEXT[s])}</span></>;
@@ -269,7 +270,7 @@ function OfferOption({ o, on, pick, t, locale }: { o: Offer; on: boolean; pick: 
 }
 
 /** Beside the steps on a wide screen; one line that opens on a phone. */
-function Summary({ offer, t, locale, when, calendar, priced, onPackage, onTime, children }: { offer: Offer; t: T; locale: SpLocale; when: When; calendar: boolean; priced: boolean; onPackage?: () => void; onTime?: () => void; children: ReactNode }) {
+function Summary({ offer, t, locale, when, calendar, priced, image, onPackage, onTime, children }: { offer: Offer; t: T; locale: SpLocale; when: When; calendar: boolean; priced: boolean; image: string | null; onPackage?: () => void; onTime?: () => void; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const facts = offerFacts(offer, locale);
   const note = priced ? offerNote(offer, locale) : null;
@@ -283,6 +284,8 @@ function Summary({ offer, t, locale, when, calendar, priced, onPackage, onTime, 
       </button>
       <div className="bk-sum-body" id="bk-sum-body">
         <div className="bk-sum-row">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a small picture the Hub chose, at a fixed size */}
+          {image && <img className="bk-sum-pic" src={image} alt="" width={64} height={64} loading="lazy" decoding="async" />}
           <div><h2>{offer.name}</h2><p>{facts.length ? facts.join(" · ") : offer.summary}</p></div>
           {onPackage && <button type="button" className="sp-link" onClick={onPackage}>{t("change")}<span className="sr">: {t("stepPackage")}</span></button>}
         </div>

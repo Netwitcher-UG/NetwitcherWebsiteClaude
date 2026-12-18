@@ -83,7 +83,7 @@ export async function ServicePage({ locale, ...props }: PageProps & { locale: Sp
   const consult = page.family === "E";
   // The review of a running campaign is a conversation, so this one button leads to the calendar of the consultation.
   const reviewHref = page.slug === "paid-ads" ? `${spPath(locale, "beratung")}?from=${page.slug}` : null;
-  const flowPage: FlowPage = { slug: page.slug, family: page.family, flow: page.flow, locale, industry: page.industry, version: page.version, name: page.name, groups: page.groups, offers: page.offers, extras: page.extras, scope: page.scope, booking: page.booking, cta: page.cta, locations: page.locations, sameBudget: page.sameBudget };
+  const flowPage: FlowPage = { slug: page.slug, family: page.family, flow: page.flow, locale, industry: page.industry, version: page.version, name: page.name, groups: page.groups, offers: page.offers, extras: page.extras, scope: page.scope, booking: page.booking, cta: page.cta, thumb: page.hero?.image ?? null, locations: page.locations, sameBudget: page.sameBudget };
   const initialPlace: Place | null = page.locations.length > 1 ? (offer?.location && page.locations.includes(offer.location) ? offer.location : page.locations[0]) : null;
   const places = { STUDIO: t("placeSTUDIO"), CUSTOMER_SITE: t("placeCUSTOMER_SITE") };
   const ended = notice === "gone" ? page.endedOffer : null;
@@ -222,7 +222,17 @@ function Offers({ page, t }: { page: ServicePageData; t: T }) {
         <PlaceOnly key={p ?? "all"} when={p}>
           {(page.groups.length > 0 ? page.groups.map((g) => g.key) : [null]).map((g) => {
             const list = page.offers.filter((o) => (g === null || o.group === g) && (!p || o.location === p || !page.locations.includes(o.location ?? "ONLINE")));
-            return <GroupOnly key={g ?? "all"} when={g}><ul className="sp-cards" data-n={list.length}>{list.map(card)}</ul></GroupOnly>;
+            return (
+              <GroupOnly key={g ?? "all"} when={g}>
+                {list.length > 1 && (
+                  <div className="sp-compare">
+                    <h3>{t("compare")}</h3>
+                    <ul>{list.map((o) => <li key={o.alias}><span><b>{o.name}</b><small>{line(o, page.locale)}</small></span><PriceDisplay o={o} t={t} locale={page.locale} small /></li>)}</ul>
+                  </div>
+                )}
+                <ul className="sp-cards" data-n={list.length}>{list.map(card)}</ul>
+              </GroupOnly>
+            );
           })}
         </PlaceOnly>
       ))}

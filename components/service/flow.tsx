@@ -13,7 +13,7 @@ import { startVisit, track } from "./track";
 const FlowView = dynamic(() => import("./booking").then((m) => m.FlowView), { ssr: false, loading: () => <div className="bk bk-wait" aria-busy="true"><span /><span /><span /></div> });
 
 /** What the interactive parts need. No texts that only the server-rendered page shows. */
-export type FlowPage = Pick<ServicePageData, "slug" | "family" | "flow" | "locale" | "industry" | "version" | "name" | "groups" | "offers" | "extras" | "scope" | "booking" | "cta" | "locations" | "sameBudget">;
+export type FlowPage = Pick<ServicePageData, "slug" | "family" | "flow" | "locale" | "industry" | "version" | "name" | "groups" | "offers" | "extras" | "scope" | "booking" | "cta" | "locations" | "sameBudget"> & { /** A small picture of the service for the booking summary. */ thumb: string | null };
 /** The page, then the steps of the booking. A step that does not apply to an offer is never shown. */
 export type Mode = "page" | "choose" | "time" | "details" | "review" | "callback";
 type Choice = { alias: string | null; start: string | null };

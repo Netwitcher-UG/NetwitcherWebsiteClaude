@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { spPath, stillOpen } from "@/lib/service-path";
 import type { CampaignData, Offer, Place } from "@/lib/service-pages";
-import { dateLong, dayNumeric, duration, isCalendar, offerFacts, offerNote, pieces, price, spText, type T } from "@/lib/service-text";
+import { dateLong, dayNumeric, duration, isCalendar, offerFacts, pieces, price, spText, type T } from "@/lib/service-text";
 import { PriceDisplay } from "@/components/service/price";
 import { Languages } from "@/components/site/Languages";
 import { Countdown } from "@/components/landing/campaign/Countdown";
@@ -141,14 +141,13 @@ export function LinkedPanel({ name, cta, testId, whatsapp }: { name: string; cta
             <p className="font-heading text-[1.3rem] font-bold leading-snug">{offer.name}</p>
             <p className="mt-0.5 leading-relaxed text-ink-2">{facts(offer, locale)}</p>
           </div>
-          <PriceDisplay o={offer} t={t} locale={locale} from={shown.filter((o) => o.pricing).length > 1 && offer.alias === cheapest(shown)?.alias} />
+          <PriceDisplay o={offer} t={t} locale={locale} note from={shown.filter((o) => o.pricing).length > 1 && offer.alias === cheapest(shown)?.alias} />
           {until(offer, t, locale) && <p className="text-sm">{until(offer, t, locale)}</p>}
         </div>
       </div>
       <div>
         <LinkedCta where={name} className={cta} testId={testId} />
         <p className="mt-2.5 text-[0.95rem] leading-snug text-ink-2">{t(`${ctaKey(offer)}Next`)}</p>
-        {offerNote(offer, locale) && <p className="mt-1.5 text-[0.95rem] leading-snug text-ink-2">{offerNote(offer, locale)}</p>}
       </div>
       <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-self-start text-[0.95rem] font-bold underline underline-offset-4">{t("whatsapp")}</a>
     </div>

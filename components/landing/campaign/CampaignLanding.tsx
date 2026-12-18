@@ -143,7 +143,7 @@ export function CampaignLanding({ page, locale, hub: catalogue, carry, fallbackH
                 {video ? (
                   <HeroVideo video={video} captioned={Boolean(str(h.location))} closeLabel={ui.close} playLabel={ui.play} compact={Boolean(linked)} />
                 ) : (
-                  <Pic src={image!.src} alt={image!.alt ?? ""} first sizes="(max-width: 1023px) 100vw, 720px" className="aspect-video w-full object-cover object-[50%_60%] sm:rounded-[var(--lp-radius-media)] lg:aspect-video" />
+                  <Pic src={image!.src} alt={image!.alt ?? ""} first sizes="(max-width: 639px) 78vw, (max-width: 1023px) 100vw, 720px" className="aspect-video w-full object-cover object-[50%_60%] sm:rounded-[var(--lp-radius-media)] lg:aspect-video" />
                 )}
                 {str(h.location) && <figcaption className="pointer-events-none absolute bottom-3 start-4 rounded-full bg-[rgba(21,10,51,.78)] px-3.5 py-1.5 text-[0.9rem] font-bold text-white sm:start-3" data-testid="hero-location">{str(h.location)}</figcaption>}
               </figure>

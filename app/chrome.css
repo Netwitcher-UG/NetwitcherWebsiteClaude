@@ -123,7 +123,8 @@ html:is([data-sp-mode]:not([data-sp-mode="page"]), :has(.sp-personal)) .nw-foote
 .nw-price :is(small, .nw-price-vat) { color: var(--nw-ink-2); font-size: 15px; }
 .nw-price[data-small] .nw-price-main b { font-size: 24px; }
 .nw-price[data-small] .nw-price-main s { font-size: 16px; }
-.nw-save { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 3px 12px; border-radius: var(--nw-r-pill); background: var(--nw-offer); color: var(--nw-offer-text); font: 700 14px/1.35 var(--nw-body); }
+.nw-save { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 3px 12px; border-radius: var(--nw-r-pill); background: var(--nw-offer); color: var(--nw-offer-text); font: 700 15px/1.35 var(--nw-body); }
+.nw-save bdi { font-weight: 400; font-size: 13.5px; opacity: .85; }
 .nw-price-note { max-width: 46ch; color: var(--nw-ink-2); font-size: 14.5px; line-height: 1.5; }
 .nw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -167,3 +168,7 @@ html[data-consent-open] :is([data-sticky-cta], [data-testid="sticky-cta"], .sp-s
 /* A draft says so all the time, and the header sits below the note instead of under it. */
 .nw-preview { position: sticky; top: 0; z-index: 60; height: 30px; background: var(--color-pink, #f468a8); color: var(--nw-ink); font: 700 13px/30px var(--nw-body); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nw-preview ~ .nw-header[data-flow], .nw-preview ~ * .nw-header[data-flow] { top: 30px; }
+
+/* The homepage's light, quieter: three soft glows behind the first screen of service, booking and campaign pages. */
+body.sp, .nw-campaign { position: relative; isolation: isolate; }
+body.sp::before, .nw-campaign::before { content: ""; position: absolute; inset: 0 0 auto; z-index: -1; height: min(780px, 100%); pointer-events: none; background: radial-gradient(48% 62% at 6% 0%, color-mix(in srgb, var(--lp-accent, var(--nw-violet)) 15%, transparent), transparent 70%), radial-gradient(40% 54% at 97% 4%, color-mix(in srgb, var(--nw-pink) 11%, transparent), transparent 72%), radial-gradient(44% 50% at 60% 34%, color-mix(in srgb, var(--nw-sky) 8%, transparent), transparent 72%); }

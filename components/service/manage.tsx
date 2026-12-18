@@ -68,11 +68,12 @@ function useRecord<R extends { conversion: Conversion }>(kind: "booking" | "orde
   return { record, returned, load };
 }
 
-function Frame({ kicker, title, text, good, children }: { kicker: string; title: string; text?: string; good?: boolean; children?: ReactNode }) {
+function Frame({ kicker, title, text, good, received, children }: { kicker: string; title: string; text?: string; good?: boolean; /** Arrived, not yet confirmed: a quiet mark, never the green tick. */ received?: boolean; children?: ReactNode }) {
   return (
     <div className="sp-personal">
       <header>
         {good && <span className="sp-tick"><Icon name="check" size={30} /></span>}
+        {received && !good && <span className="sp-tick" data-soft><Icon name="calendar" size={28} /></span>}
         <p className="sp-kicker">{kicker}</p>
         <h1 className="sp-h1">{title}</h1>
         {text && <p className="sp-sub">{text}</p>}
@@ -130,7 +131,7 @@ export function BookingPage(props: Props) {
   const state = waiting ? "CHECK" : over ? "COMPLETED" : b.status === "CONFIRMED" ? "CONFIRMED" : b.payable ? "HELD" : b.status === "CANCELLED" || b.status === "EXPIRED" ? "CANCELLED" : "REQUEST";
   const place = b.meetingType === "PHONE" ? t("phoneCall") : b.locationType === "ONLINE" ? t("online") : b.locationType === "CUSTOMER_SITE" ? t("atCustomer") : t("atStudio", { address: visitAddress });
   return (
-    <Frame kicker={t("yourBooking")} title={t(`s${state}`)} text={t(`s${state}text`)} good={state === "CONFIRMED"}>
+    <Frame kicker={t("yourBooking")} title={t(`s${state}`)} text={t(`s${state}text`)} good={state === "CONFIRMED"} received={state === "REQUEST"}>
       <dl className="sp-facts" aria-live="polite">
         <div><dt>{b.service}</dt><dd>{b.package}</dd></div>
         <div><dt>{t("when")}</dt><dd>{dayLong(b.startsAt, locale)}<br /><bdi dir="ltr">{timeOf(b.startsAt)} – {timeOf(b.endsAt)}</bdi> <small>({t("berlinTime")})</small></dd></div>

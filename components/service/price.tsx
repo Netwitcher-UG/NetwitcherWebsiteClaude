@@ -12,8 +12,8 @@ export function SavingsBadge({ o, locale, t }: { o: Offer; locale: SpLocale; t: 
   if (!s || !o.pricing) return null;
   return (
     <span className="nw-save">
-      <bdi dir="ltr">{percent(s.percent, locale)}</bdi>
       <span>{o.promotion?.badge || t("save", { amount: iso(price(s.amount, o.pricing.currency, locale)) })}</span>
+      <bdi dir="ltr">{percent(s.percent, locale)}</bdi>
     </span>
   );
 }

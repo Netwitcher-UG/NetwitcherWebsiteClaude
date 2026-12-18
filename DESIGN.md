@@ -104,3 +104,12 @@ has a tick.
 
 Gradient buttons, glass panels, blobs, glow behind cards, rows of identical icon cards, stock illustrations, a second button
 colour per page, countdowns without a Hub deadline, text in images, Hub names or wording in front of customers.
+
+## Booking and offer details (December 2026 review)
+- Service, booking and campaign pages carry the homepage's light as three soft glows behind the first screen (`body.sp::before`, `.nw-campaign::before` in `app/chrome.css`). Colours come from the tokens; a campaign's own accent replaces the violet.
+- The savings badge leads with the amount saved; the percentage follows, lighter.
+- On a phone the booking names the step in words above the dots ("Step 2 of 4, Date"). From 640px the labels under the dots do that.
+- The form asks business or private first, then the fields. Optional fields keep the same border (contrast) and get a regular-weight label.
+- The review ends with the total in large type on a phone; on a wide screen the summary beside it shows it.
+- A request that arrived shows a quiet violet calendar mark. The green tick is for confirmed appointments only.
+- With several packages a phone shows a short overview (name, facts, net price) before the full cards.
