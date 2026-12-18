@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef } from "react";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from "framer-motion";
+import { motion, useScroll, useSpring, useTransform, type MotionValue } from "framer-motion";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { Reveal } from "@/components/Reveal";
 import { ARROW_COLORS, ARROW_PATH } from "@/components/arrows";
 import type { Locale } from "@/lib/i18n/locale";
@@ -42,7 +43,7 @@ function Station({ s, i, total, p }: { s: Step; i: number; total: number; p: Mot
   return (
     <motion.li
       className="relative ps-14 md:ps-0 md:pt-16"
-      style={reduce ? undefined : { opacity, y }}
+      style={reduce ? undefined : { y }}
     >
       <motion.span
         aria-hidden="true"
@@ -53,7 +54,7 @@ function Station({ s, i, total, p }: { s: Step; i: number; total: number; p: Mot
           <path d={ARROW_PATH} fill={hex} transform="rotate(90 50 50)" />
         </svg>
       </motion.span>
-      <p dir="ltr" className="font-boxi text-5xl leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(21,10,51,0.3)] md:text-7xl rtl:text-right">
+      <p dir="ltr" className="font-boxi text-5xl leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(21,10,51,0.55)] md:text-7xl rtl:text-right">
         0{i + 1}
       </p>
       <h3 className="mt-4 font-heading text-2xl font-extrabold tracking-tight text-ink">{s.title}</h3>

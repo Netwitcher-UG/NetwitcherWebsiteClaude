@@ -1,3 +1,4 @@
+import { cachedHub } from "./hub-cache";
 import { currentOffer, placed, stillOpen, type CampaignData } from "@/lib/service-pages";
 
 /**
@@ -182,13 +183,18 @@ export async function getHubLandingPage(slug: string, preview?: string | null): 
   if (!cfg || !/^[a-z0-9-]{1,120}$/.test(slug)) return null;
   const token = preview && /^[A-Za-z0-9_-]{10,80}$/.test(preview) ? preview : null;
   try {
-    const res = await fetch(`${cfg.base}/api/public/website/landing-pages/${slug}${token ? `?preview=${encodeURIComponent(token)}` : ""}`, {
-      headers: { authorization: `Bearer ${cfg.token}` },
-      ...(token ? { cache: "no-store" as const } : { next: { revalidate: 60, tags: [`hub-landing-${slug}`] } }),
-      signal: AbortSignal.timeout(4000),
-    });
-    if (!res.ok) return null;
-    const p = ((await res.json()) as { page?: Partial<HubLandingPage> }).page;
+    const url = `${cfg.base}/api/public/website/landing-pages/${slug}`;
+    let answer: unknown;
+    if (token) {
+      const res = await fetch(`${url}?preview=${encodeURIComponent(token)}`, { headers: { authorization: `Bearer ${cfg.token}` }, cache: "no-store", signal: AbortSignal.timeout(4000) });
+      if (!res.ok) return null;
+      answer = await res.json();
+    } else {
+      const r = await cachedHub(url, cfg.token, { revalidate: 60, tags: [`hub-landing-${slug}`], timeout: 4000 });
+      if (!r.found) return null;
+      answer = r.data;
+    }
+    const p = (answer as { page?: Partial<HubLandingPage> }).page;
     if (!p || typeof p.slug !== "string" || !Array.isArray(p.blocks)) return null;
     const seo = (p.seo ?? {}) as Partial<HubLandingPage["seo"]>;
     return {

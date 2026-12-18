@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
+import { motion, useScroll, useSpring } from "framer-motion";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 
 /** Lesefortschritt als Marken-Verlauf am oberen Bildschirmrand. */
 export function ScrollBar() {

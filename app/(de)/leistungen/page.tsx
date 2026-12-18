@@ -23,7 +23,7 @@ export default function LeistungenPage() {
             eyebrow="Leistungen"
             title={
               <span className="text-4xl md:text-5xl">
-                Alles, was deine Marke <span className="text-mint">wachsen lässt</span>
+                Alles, was deine Marke <span className="text-mint-ink">wachsen lässt</span>
               </span>
             }
             intro="Zehn Bereiche, ein Team: Wir verbinden Content-Produktion, Kampagnen und Technik so, dass jeder Baustein auf dasselbe Ziel einzahlt, mehr Sichtbarkeit, mehr Vertrauen, mehr Anfragen. Wähl den Bereich, der dich gerade weiterbringt."

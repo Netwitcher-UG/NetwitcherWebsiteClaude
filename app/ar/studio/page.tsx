@@ -45,7 +45,7 @@ export default async function StudioPageAr() {
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6">
           <div className="grid items-center gap-12 lg:grid-cols-2">
             <Reveal>
-              <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-pink">
+              <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-pink-ink">
                 {studio.hero.eyebrow} · استوديو برلين
               </p>
               <h1 className="text-3xl font-extrabold leading-tight tracking-tight md:text-5xl">
@@ -93,10 +93,10 @@ export default async function StudioPageAr() {
       <section className="py-20 md:py-28">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <SectionHeading
-            eyebrowColor="text-pink"
+            eyebrowColor="text-pink-ink"
             title={
               <>
-                كل ما تحتاجه من المحتوى، <span className="text-sun">في مكان واحد.</span>
+                كل ما تحتاجه من المحتوى، <span className="text-sun-ink">في مكان واحد.</span>
               </>
             }
             intro="من صورة المنتج حتى فيديو الحملة: ننتج في مكان تتوفر فيه الإضاءة والتقنية والفريق مسبقاً. هذا ما يجعلنا سريعين، والجودة ثابتة."

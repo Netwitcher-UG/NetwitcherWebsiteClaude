@@ -33,7 +33,7 @@ export function YearEndBand({ offer, locale }: { offer: RunningOffer; locale: Lo
   return (
     <section aria-label={c.title} data-testid="year-end-band" className="relative overflow-hidden bg-[var(--lp-ink)] text-white">
       {/* The fireworks keep to the empty side of the band, never behind words or digits. */}
-      <div className="text-[var(--lp-cta)]">
+      <div className="text-[var(--lp-mark)]">
         <Firework className="-top-7 end-5 size-[104px] sm:-top-10 sm:end-auto sm:start-[44%] sm:size-[150px] lg:-top-14 lg:size-[200px]" />
         <Firework rays={12} className="end-[112px] top-6 size-[44px] sm:end-auto sm:start-[38%] sm:top-auto sm:-bottom-3 sm:size-[64px] lg:bottom-1 lg:size-[84px]" />
       </div>

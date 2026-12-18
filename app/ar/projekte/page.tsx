@@ -22,7 +22,7 @@ export default function ProjektePageAr() {
             eyebrow="المشاريع ودراسات الحالة"
             title={
               <span className="text-4xl md:text-5xl">
-                أعمال يمكن <span className="text-mint">قياسها</span>
+                أعمال يمكن <span className="text-mint-ink">قياسها</span>
               </span>
             }
             intro="ستة قطاعات، ستة أوضاع بداية نموذجية، ستة طرق للوصول إلى النتيجة. هذه الحالات توضح كيف نفكر ونعمل. سنضيف أسماء العملاء الحقيقيين والأرقام بعد موافقة عملائنا."

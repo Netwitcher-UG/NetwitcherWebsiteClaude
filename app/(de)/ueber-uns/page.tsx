@@ -40,12 +40,12 @@ export default function UeberUnsPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="grid items-center gap-12 lg:grid-cols-[1.2fr_.8fr]">
             <Reveal>
-              <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-mint">
+              <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-mint-ink">
                 Über uns
               </p>
               <h1 className="text-3xl font-extrabold leading-tight tracking-tight md:text-5xl">
                 Wir sind das Studio, das{" "}
-                <span className="text-mint">Content wie Vertrieb</span> denkt.
+                <span className="text-mint-ink">Content wie Vertrieb</span> denkt.
               </h1>
               <p className="mt-6 max-w-2xl text-base leading-relaxed text-ink-3 md:text-lg">
                 Netwitcher ist eine Digital Agency und ein Content-Studio aus Berlin.
@@ -75,7 +75,7 @@ export default function UeberUnsPage() {
           <SectionHeading
             title={
               <>
-                Warum unser Logo ein <span className="text-mint">Stern aus Pfeilen</span> ist
+                Warum unser Logo ein <span className="text-mint-ink">Stern aus Pfeilen</span> ist
               </>
             }
             intro="Jeder Pfeil steht für eine Disziplin, Webdesign, Strategie, Content, Fotografie, Social Media. Einzeln sind sie Werkzeuge. Zusammengesetzt ergeben sie den Stern: Marketing, das aus einem Guss funktioniert. Genau so arbeiten wir."
@@ -105,7 +105,7 @@ export default function UeberUnsPage() {
             {werte.map((wert, i) => (
               <Reveal key={wert.title} delay={(i % 2) * 0.08}>
                 <div className="h-full rounded border border-line bg-white p-8 backdrop-blur">
-                  <span className="font-heading text-2xl font-extrabold text-mint">
+                  <span className="font-heading text-2xl font-extrabold text-mint-ink">
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <h3 className="mt-3 font-heading text-lg font-bold">{wert.title}</h3>
@@ -121,7 +121,7 @@ export default function UeberUnsPage() {
       <section className="py-20 md:py-28">
         <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
           <Reveal>
-            <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-sun">
+            <p className="mb-4 font-heading text-xs font-medium uppercase tracking-[0.25em] text-sun-ink">
               Made in Berlin
             </p>
             <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">

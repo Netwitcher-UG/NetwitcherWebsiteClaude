@@ -17,6 +17,10 @@ import { withLocale, type Locale } from "@/lib/i18n/locale";
 import { getProject } from "@/lib/portfolio";
 import { getProjectAr } from "@/lib/portfolio.ar";
 import { whatsappHref } from "@/lib/site";
+import { getServiceList } from "@/lib/service-pages";
+import { CompactHeader } from "@/components/site/CompactHeader";
+import { CompactFooter } from "@/components/Footer";
+import { chromeText } from "@/lib/i18n/chrome";
 import { CampaignLanding } from "@/components/landing/campaign/CampaignLanding";
 
 const UI = {
@@ -80,7 +84,7 @@ export async function LandingPage({ page, locale, attribution }: { page: HubLand
         const secondary = cta(p.secondaryCta);
         const image = p.image as { src?: string; alt?: string } | null;
         return (
-          <section key={block.id} className="relative overflow-hidden pt-24 pb-12 md:pt-44 md:pb-28">
+          <section key={block.id} className="relative overflow-hidden pt-10 pb-12 md:pt-20 md:pb-28">
             <div aria-hidden="true" className="absolute inset-0" style={{ background: `radial-gradient(700px 400px at 80% 0%, ${ARROW_COLORS.sun}2a, transparent 65%), radial-gradient(500px 300px at 10% 90%, ${ARROW_COLORS.violet}14, transparent 65%)` }} />
             <div className={`relative mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 ${image?.src ? "lg:grid-cols-[1.1fr_0.9fr]" : ""}`}>
               <Reveal>
@@ -219,7 +223,7 @@ export async function LandingPage({ page, locale, attribution }: { page: HubLand
         return (
           <section key={block.id} className="py-16">
             <div className="mx-auto max-w-3xl rounded-[24px] border-2 border-violet bg-white px-6 py-10 sm:px-10">
-              {str(p.eyebrow) && <p className="mb-3 font-heading text-xs font-medium uppercase tracking-[0.25em] text-violet">{str(p.eyebrow)}</p>}
+              {str(p.eyebrow) && <p className="mb-3 font-heading text-xs font-medium uppercase tracking-[0.25em] text-violet-ink">{str(p.eyebrow)}</p>}
               <h2 className="font-heading text-3xl font-black tracking-tight">{str(p.headline)}</h2>
               {str(p.body) && <p className="mt-4 text-ink-3">{str(p.body)}</p>}
               {arr<string>(p.bullets).length > 0 && <ul className="mt-5 space-y-2 text-sm">{arr<string>(p.bullets).map((b) => <li key={b} className="flex gap-2"><span aria-hidden="true">✓</span>{b}</li>)}</ul>}
@@ -270,14 +274,16 @@ export async function LandingPage({ page, locale, attribution }: { page: HubLand
     }
   };
 
+  const languages = page.campaign ? ((await getServiceList())?.pages.find((p) => p.slug === page.campaign!.service)?.locales ?? [locale]) : [locale];
+
   // The approved campaign design (Hub: hero layout "campaign").
   const heroBlock = page.blocks.find((b) => b.type === "hero");
   if (heroBlock && (heroBlock.props?.layout === "campaign" || page.campaign)) {
     return (
       <>
-        {page.preview && <div className="fixed inset-x-0 top-0 z-[60] bg-pink py-1.5 text-center text-xs font-bold text-white">{page.published ? ui.unpublished : ui.draft} · v{page.version}</div>}
+        {page.preview && <div className="nw-preview">{page.published ? ui.unpublished : ui.draft} · v{page.version}</div>}
         {!page.preview && <><LandingVisit slug={page.slug} /><FunnelReporter slug={page.slug} /></>}
-        <CampaignLanding page={page} locale={locale} hub={hub} carry={new URLSearchParams(carry).toString()} fallbackHref={fallbackHref} whatsappHref={whatsappHref()} renderOther={render} />
+        <CampaignLanding page={page} locale={locale} hub={hub} carry={new URLSearchParams(carry).toString()} fallbackHref={fallbackHref} whatsappHref={whatsappHref()} languages={languages} renderOther={render} />
       </>
     );
   }
@@ -288,14 +294,18 @@ export async function LandingPage({ page, locale, attribution }: { page: HubLand
   const sticky = heroCta ? resolve(heroCta) : null;
   return (
     <>
-      {page.preview && <div className="fixed inset-x-0 top-0 z-[60] bg-pink py-1.5 text-center text-xs font-bold text-white">{page.published ? ui.unpublished : ui.draft} · v{page.version}</div>}
+      {page.preview && <div className="nw-preview">{page.published ? ui.unpublished : ui.draft} · v{page.version}</div>}
       {!page.preview && <><LandingVisit slug={page.slug} /><FunnelReporter slug={page.slug} /></>}
-      {sections}
+      <div data-chrome="compact">
+        <CompactHeader locale={locale} contact={whatsappHref()} contactLabel={chromeText(locale).footer.whatsappLink} />
+        {sections}
+        <CompactFooter locale={locale} />
+      </div>
       {sticky && (
         <>
           <div aria-hidden className="h-24 md:hidden" />
-          <div data-testid="sticky-cta" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink/95 py-3 pl-4 pr-24 backdrop-blur md:hidden">
-            <a href={sticky.href} {...(sticky.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="flex h-12 w-full items-center justify-center rounded-full bg-[linear-gradient(100deg,#F266B6,#845DCE_55%,#06BEF8)] px-5 text-sm font-bold text-white shadow-lg">
+          <div data-testid="sticky-cta" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white py-3 ps-4 pe-24 md:hidden">
+            <a href={sticky.href} {...(sticky.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="nw-btn w-full">
               {sticky.label}
             </a>
           </div>

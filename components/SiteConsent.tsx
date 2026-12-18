@@ -1,7 +1,6 @@
 import { getServiceList, type SpLocale } from "@/lib/service-pages";
 import { spText } from "@/lib/service-text";
-import { ConsentLink, Measure } from "@/components/service/measure";
-import "./site-consent.css";
+import { Measure } from "@/components/service/measure";
 
 const NAMES = { meta: "Meta", tiktok: "TikTok", ga4: "Google Analytics" } as const;
 
@@ -12,8 +11,7 @@ export async function SiteConsent({ locale }: { locale: SpLocale }) {
   if (!tracking || !tools.length) return null;
   const t = spText(locale);
   return (
-    <aside className="nw-consent" data-testid="site-consent">
-      <ConsentLink className="nw-consent-link">{t("cookies")}</ConsentLink>
+    <aside data-testid="site-consent">
       <Measure tracking={tracking} privacyHref={locale === "ar" ? "/ar/datenschutz" : "/datenschutz"} text={{ title: t("consentTitle"), text: t("consentText", { tools: tools.join(", ") }), yes: t("consentYes"), no: t("consentNo"), now: t("consentNow"), on: t("consentOn"), off: t("consentOff"), privacy: t("privacy") }} />
     </aside>
   );

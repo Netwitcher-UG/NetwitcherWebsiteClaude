@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { BERLIN, dayKey, dayLong, duration, monthName, timeOf, weekdayShort, zoneName, type T } from "@/lib/service-text";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { BERLIN, dayKey, dayLong, dayShort, duration, monthName, timeOf, weekdayShort, zoneName, type T } from "@/lib/service-text";
 import type { SpLocale } from "@/lib/service-pages";
 import { Icon } from "./icons";
 
@@ -21,9 +21,9 @@ const monthEnd = (month: string) => { const d = new Date(`${shift(month, 1)}T12:
  * arrow keys, screen readers and touch work as everywhere else. A slow answer for
  * an earlier choice is thrown away, and no time is ever picked for the visitor.
  */
-export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, onMode, onEmpty, onLoaded, notice, minutes }: {
+export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, onMode, onEmpty, onLoaded, onDay, heading, notice, minutes }: {
   load: (from: string, to: string, signal: AbortSignal) => Promise<SlotAnswer>; loadKey: string; value: string | null; onChange: (start: string | null, dropped?: boolean) => void; locale: SpLocale; t: T; title: string;
-  onMode?: (mode: "INSTANT" | "REQUEST") => void; onEmpty?: () => void; onLoaded?: () => void; notice?: string | null; /** Length of the chosen offer, shown with the times. */ minutes?: number | null;
+  onMode?: (mode: "INSTANT" | "REQUEST") => void; onEmpty?: () => void; onLoaded?: () => void; /** Somebody picked a day themselves. */ onDay?: () => void; heading?: RefObject<HTMLHeadingElement | null>; notice?: string | null; /** Length of the chosen offer, shown with the times. */ minutes?: number | null;
 }) {
   // Appointments happen in Berlin, so that is where the clock starts. The change is only for reading.
   const [zone, setZone] = useState(BERLIN);
@@ -37,8 +37,8 @@ export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, o
   const [jumped, setJumped] = useState(false);
   const [round, setRound] = useState(0);
   const id = useId();
-  const live = useRef({ load, onChange, onMode, onEmpty, onLoaded, value });
-  live.current = { load, onChange, onMode, onEmpty, onLoaded, value };
+  const live = useRef({ load, onChange, onMode, onEmpty, onLoaded, onDay, value });
+  live.current = { load, onChange, onMode, onEmpty, onLoaded, onDay, value };
   const first = useRef(true);
 
   useEffect(() => {
@@ -91,12 +91,12 @@ export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, o
     return [...Array.from({ length: lead }, () => null), ...Array.from({ length: count }, (_, i) => `${month.slice(0, 8)}${String(i + 1).padStart(2, "0")}`)];
   }, [month]);
   const go = (n: number) => { setJumped(false); setMonth((m) => shift(m, n)); };
-  const pick = useCallback((s: Slot) => { const k = dayKey(s.start, zone); setMonth(monthStart(k)); setDay(k); live.current.onChange(s.start); }, [zone]);
+  const pick = useCallback((s: Slot) => { live.current.onDay?.(); const k = dayKey(s.start, zone); setMonth(monthStart(k)); setDay(k); live.current.onChange(s.start); }, [zone]);
   const busy = state === "loading";
 
   return (
     <section className="sp-slots" aria-busy={busy}>
-      <h2 className="sp-h2 sp-with-icon"><Icon name="calendar" size={28} />{title}</h2>
+      {heading ? <h1 className="sp-h2" tabIndex={-1} ref={heading}>{title}</h1> : <h2 className="sp-h2">{title}</h2>}
       <div className="sp-when">
         {minutes ? <p>{t("shootLength", { d: duration(minutes, locale) })}</p> : null}
         <label>
@@ -107,7 +107,7 @@ export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, o
         </label>
       </div>
       {state === "ready" && !jumped && soon.length > 0 && !value && month <= monthStart(today) && (
-        <div className="sp-soon" data-testid="next-free"><p className="sp-small">{t("nextFree")}</p><div className="sp-near">{soon.map((s) => <button type="button" key={s.start} className="sp-nearest" onClick={() => pick(s)}>{dayLong(s.start, locale, zone)}<bdi dir="ltr">{timeOf(s.start, zone)}</bdi></button>)}</div></div>
+        <div className="sp-soon" data-testid="next-free"><p className="sp-small">{t("nextFree")}</p><div className="sp-near">{soon.map((s) => <button type="button" key={s.start} className="sp-nearest" onClick={() => pick(s)}>{dayShort(s.start, locale, zone)}{" "}<bdi dir="ltr">{timeOf(s.start, zone)}</bdi></button>)}</div></div>
       )}
       {(notice || jumped) && <p className="sp-notice" role="status">{notice ?? t("jumped")}</p>}
       {state === "failed" ? (
@@ -130,7 +130,7 @@ export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, o
                   if (!list) return <span key={i} className="sp-date" data-today={k === today || undefined} aria-hidden="true"><b>{Number(k.slice(8))}</b></span>;
                   return (
                     <label key={i} className="sp-date" data-today={k === today || undefined}>
-                      <input type="radio" name={`${id}-day`} checked={day === k} onChange={() => { setDay(k); if (value && dayKey(value, zone) !== k) onChange(null); }} aria-label={`${dayLong(list[0].start, locale, zone)}, ${t("freeTimes", { n: list.length })}`} />
+                      <input type="radio" name={`${id}-day`} checked={day === k} onChange={() => { onDay?.(); setDay(k); if (value && dayKey(value, zone) !== k) onChange(null); }} aria-label={`${dayLong(list[0].start, locale, zone)}, ${t("freeTimes", { n: list.length })}`} />
                       <b aria-hidden="true">{Number(k.slice(8))}</b>
                     </label>
                   );

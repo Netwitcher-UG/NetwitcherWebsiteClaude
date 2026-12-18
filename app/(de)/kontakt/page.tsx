@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { InquiryFlow } from "@/components/contact/InquiryFlow";
-import { site, whatsappHref, defaultWhatsappText } from "@/lib/site";
+import { site, visitAddress, whatsappHref, defaultWhatsappText } from "@/lib/site";
 import { consultationHref } from "@/lib/booking-links";
 
 export const metadata: Metadata = {
@@ -42,7 +42,7 @@ export default function KontaktPage() {
                     rel="noopener noreferrer"
                     className="group flex items-baseline justify-between gap-4 py-4 transition-colors"
                   >
-                    <span className="font-heading font-bold text-whatsapp">WhatsApp</span>
+                    <span className="font-heading font-bold text-ink">WhatsApp</span>
                     <span className="text-right text-ink-3 transition-colors group-hover:text-ink">
                       Meist Antwort am selben Tag
                     </span>
@@ -73,7 +73,7 @@ export default function KontaktPage() {
                 <li className="flex items-baseline justify-between gap-4 py-4">
                   <span className="font-heading font-bold">Studio</span>
                   <span className="text-right text-ink-3">
-                    {site.city}, {site.country}
+                    {visitAddress}
                   </span>
                 </li>
               </ul>

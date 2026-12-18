@@ -2,15 +2,8 @@
 
 import { useRef } from "react";
 import Link from "next/link";
-import {
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-  type MotionValue,
-} from "framer-motion";
+import { motion, useMotionValue, useScroll, useSpring, useTransform, type MotionValue } from "framer-motion";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { BrandWordmark } from "@/components/brand/Logo";
 import { ARROW_PATH } from "@/components/arrows";
 import { withLocale, type Locale } from "@/lib/i18n/locale";

@@ -73,7 +73,7 @@ export function Showcase({ locale = "de" }: { locale?: Locale }) {
               <>
                 كل ما تراه هنا صُنع لدينا: استوديو خاص، إضاءة خاصة، مونتاج خاص. يسعدنا أن نعرض
                 لك أمثلة حقيقية من أعمال عملائنا في{" "}
-                <Link href={withLocale("/kontakt#termin", locale)} className="font-semibold text-ink underline underline-offset-4 hover:text-violet">
+                <Link href={withLocale("/kontakt#termin", locale)} className="font-semibold text-ink underline underline-offset-4 hover:text-violet-ink">
                   مكالمة التعارف
                 </Link>
                 .
@@ -82,7 +82,7 @@ export function Showcase({ locale = "de" }: { locale?: Locale }) {
               <>
                 Alles hier ist bei uns entstanden: eigenes Studio, eigenes Licht,
                 eigener Schnitt. Konkrete Kundencases zeigen wir dir gern im{" "}
-                <Link href="/kontakt#termin" className="font-semibold text-ink underline underline-offset-4 hover:text-violet">
+                <Link href="/kontakt#termin" className="font-semibold text-ink underline underline-offset-4 hover:text-violet-ink">
                   Erstgespräch
                 </Link>
                 .

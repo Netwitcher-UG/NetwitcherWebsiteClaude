@@ -40,7 +40,7 @@ export function BookingChooser({ locale, services }: { locale: Locale; services:
                   <span className="font-heading font-bold">{pick(p.name, locale)}</span>
                   <PackagePrice pkg={p} locale={locale} size="text-2xl" className="mt-1" />
                   {pick(p.description, locale) && <span className="mt-3 text-sm text-ink-3">{pick(p.description, locale)}</span>}
-                  <span className="mt-auto pt-4 text-sm font-bold text-violet">{c.choose} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span></span>
+                  <span className="mt-auto pt-4 text-sm font-bold text-violet-ink">{c.choose} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span></span>
                 </Link>
               ))}
             </div>

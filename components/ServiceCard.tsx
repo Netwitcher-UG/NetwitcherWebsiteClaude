@@ -6,11 +6,11 @@ import { ServiceIcon } from "./icons";
 import { Reveal } from "./Reveal";
 
 const accentText: Record<Service["color"], string> = {
-  mint: "text-mint",
-  violet: "text-violet",
-  pink: "text-pink",
-  sun: "text-sun",
-  sky: "text-sky",
+  mint: "text-mint-ink",
+  violet: "text-violet-ink",
+  pink: "text-pink-ink",
+  sun: "text-sun-ink",
+  sky: "text-sky-ink",
 };
 
 const accentBorder: Record<Service["color"], string> = {

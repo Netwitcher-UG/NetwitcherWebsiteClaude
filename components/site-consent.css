@@ -1,9 +1,0 @@
-.nw-consent { text-align: center; background: #180f35; color: #fff; }
-.nw-consent-link { min-height: 44px; padding: 10px 16px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
-.nw-consent .sp-consent { position: fixed; z-index: 80; bottom: 12px; inset-inline-start: 12px; width: min(440px, calc(100vw - 24px)); max-height: 80dvh; overflow: auto; padding: 18px; border-radius: 18px; background: #fff; color: #180f35; box-shadow: 0 6px 36px #180f3533; text-align: start; font-size: 15px; line-height: 1.5; }
-.nw-consent .sp-consent h2 { margin-bottom: 8px; font-size: 18px; font-weight: 700; }
-.nw-consent .sp-consent a { text-decoration: underline; }
-.nw-consent .sp-consent div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-.nw-consent .sp-consent button { min-height: 46px; border: 1px solid #6742ab; border-radius: 12px; color: #543094; font-weight: 700; }
-/* The question never shares the lower edge with a booking button. */
-html[data-consent-open] [data-sticky-cta], html[data-consent-open] [data-testid="sticky-cta"], html[data-consent-open] .sp-sticky, html[data-consent-open] .sp-wa, html[data-consent-open] [data-whatsapp-float] { display: none; }

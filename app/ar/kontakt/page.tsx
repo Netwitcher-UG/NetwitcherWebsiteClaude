@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { InquiryFlow } from "@/components/contact/InquiryFlow";
-import { site, whatsappHref } from "@/lib/site";
+import { site, visitAddress, whatsappHref } from "@/lib/site";
 import { consultationHref } from "@/lib/booking-links";
 
 export const metadata: Metadata = {
@@ -44,7 +44,7 @@ export default function KontaktPageAr() {
                     rel="noopener noreferrer"
                     className="group flex items-baseline justify-between gap-4 py-4 transition-colors"
                   >
-                    <span className="font-heading font-bold text-whatsapp">واتساب</span>
+                    <span className="font-heading font-bold text-ink">واتساب</span>
                     <span className="text-right rtl:text-left text-ink-3 transition-colors group-hover:text-ink">
                       غالباً نرد في نفس اليوم
                     </span>
@@ -75,7 +75,7 @@ export default function KontaktPageAr() {
                 <li className="flex items-baseline justify-between gap-4 py-4">
                   <span className="font-heading font-bold">الاستوديو</span>
                   <span className="text-right rtl:text-left text-ink-3">
-                    برلين، ألمانيا
+                    <bdi dir="ltr">{visitAddress}</bdi>
                   </span>
                 </li>
               </ul>

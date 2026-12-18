@@ -30,7 +30,7 @@ export default function BlogPageAr() {
             eyebrow="المدونة"
             title={
               <span className="text-4xl md:text-5xl">
-                معرفة عملية بدل <span className="text-mint">كلام تسويقي فارغ</span>
+                معرفة عملية بدل <span className="text-mint-ink">كلام تسويقي فارغ</span>
               </span>
             }
             intro="ما نتعلمه يومياً في الاستوديو وفي الحملات، نكتبه هنا: بشكل ملموس وقابل للتطبيق ودون أي ضغط للبيع."

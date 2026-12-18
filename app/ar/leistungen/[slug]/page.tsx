@@ -12,7 +12,7 @@ import { getHubService } from "@/lib/hub";
 import { bookingHref } from "@/lib/booking-links";
 import { ServiceIcon } from "@/components/icons";
 import { leistungenServicesAr, getServiceAr } from "@/lib/services.ar";
-import { site } from "@/lib/site";
+import { postalAddress, site } from "@/lib/site";
 
 /** Per-Slug-Überschreibungen für gemeinsam genutzte Template-Texte (Deliverables-Intro, FAQ-Überschrift, Abschluss-CTA). */
 const pageCopyOverrides: Partial<
@@ -126,7 +126,7 @@ export default async function ServicePageAr({
     provider: {
       "@type": "ProfessionalService",
       name: site.name,
-      address: { "@type": "PostalAddress", addressLocality: site.city, addressCountry: "DE" },
+      address: postalAddress,
     },
     areaServed: "Berlin",
   };

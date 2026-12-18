@@ -461,7 +461,7 @@ export function BookingStudio({
   );
 
   if (stage === "details") {
-    const err = (k: keyof Details) => (touched && fieldErrors[k] ? <p id={`err-${k}`} className="mt-1 text-xs text-pink">{fieldErrors[k]}</p> : null);
+    const err = (k: keyof Details) => (touched && fieldErrors[k] ? <p id={`err-${k}`} className="mt-1 text-xs text-pink-ink">{fieldErrors[k]}</p> : null);
     const field = (k: "firstName" | "lastName" | "email" | "phone" | "company", label: string, type = "text", autoComplete?: string) => (
       <div>
         <label htmlFor={`bs-${k}`} className="mb-1.5 block text-[13px] font-bold text-ink-2">{label}</label>

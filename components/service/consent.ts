@@ -128,6 +128,7 @@ export function pageView(tracking: Tracking, path: string) {
   w.gtag?.("event", "page_view", { page_location: cleanUrl(path), page_title: "", page_referrer: "" });
   if ([...new URLSearchParams(location.search).keys()].every((k) => HARMLESS.test(k))) w.ttq?.page();
   for (const [step, o] of waiting.splice(0)) adStep(step, o);
+  if (shown && shown.path === path) { const { step, o } = shown; shown = null; adStep(step, o); }
 }
 /** The browser brought the page back from its own memory: that is a new visit to it. */
 export const pageRestored = () => { counted = null; };
@@ -136,10 +137,26 @@ export const pageRestored = () => { counted = null; };
 let last = { mark: "", at: 0 };
 /** A link can open the booking a moment before the page view is counted. Only kept for a visitor who has already agreed. */
 const waiting: [AdStep, { package?: string | null; location?: string | null }][] = [];
-export type AdStep = "package_selected" | "booking_started" | "time_selected" | "whatsapp_clicked";
+/** The page's own "it was seen": told together with the page view, also when the yes comes later. */
+let shown: { path: string; step: AdStep; o: { package?: string | null; location?: string | null } } | null = null;
+/** Told to all three platforms under their own name; everything else goes to Analytics only. */
+const ADS = {
+  landing_page_view: { meta: "ViewContent", tiktok: "ViewContent", ga4: "landing_page_view" },
+  service_view: { meta: "ViewContent", tiktok: "ViewContent", ga4: "view_item" },
+  package_selected: { meta: "package_selected", tiktok: "package_selected", ga4: "package_selected" },
+  booking_started: { meta: "booking_started", tiktok: "booking_started", ga4: "booking_started" },
+  time_selected: { meta: "time_selected", tiktok: "time_selected", ga4: "time_selected" },
+  whatsapp_clicked: { meta: "whatsapp_clicked", tiktok: "whatsapp_clicked", ga4: "whatsapp_clicked" },
+} as const;
+const ANALYTICS_ONLY = ["portfolio_video_play", "portfolio_video_complete", "package_view", "location_selected", "calendar_viewed", "date_selected", "customer_details_started", "customer_details_completed", "booking_request_submitted", "consultation_requested"] as const;
+export type AdStep = keyof typeof ADS | (typeof ANALYTICS_ONLY)[number];
 export function adStep(step: AdStep, o: { package?: string | null; location?: string | null } = {}) {
+  if ((step === "service_view" || step === "landing_page_view") && (!running || counted !== location.pathname)) {
+    shown = { path: location.pathname, step, o };
+    return;
+  }
   if (!running) {
-    if (agreed(readChoice()).length && !isPrivate(location.pathname, location.search) && waiting.length < 5) waiting.push([step, { ...o }]);
+    if (agreed(readChoice()).length && !isPrivate(location.pathname, location.search) && waiting.length < 8) waiting.push([step, { ...o }]);
     return;
   }
   // One tap on WhatsApp can be announced by the link and by the selector; the same package twice is one choice.
@@ -150,9 +167,11 @@ export function adStep(step: AdStep, o: { package?: string | null; location?: st
   if (o.package && /^[A-Za-z0-9_-]{1,80}$/.test(o.package)) data.package = o.package;
   if (o.location && /^[A-Z_]{4,20}$/.test(o.location)) data.location = o.location;
   const w = window as W;
-  meta(step, { data });
-  w.gtag?.("event", step, data);
-  w.ttq?.track(step, data);
+  const names = step in ADS ? ADS[step as keyof typeof ADS] : null;
+  w.gtag?.("event", names?.ga4 ?? step, data);
+  if (!names) return;
+  meta(names.meta, { data });
+  w.ttq?.track(names.tiktok, data);
 }
 
 export function adCheckoutStarted(value: string | null, currency: string) {

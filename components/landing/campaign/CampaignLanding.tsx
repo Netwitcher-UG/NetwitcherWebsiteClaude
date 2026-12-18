@@ -4,13 +4,18 @@ import type { Locale } from "@/lib/i18n/locale";
 import { withLocale } from "@/lib/i18n/locale";
 import { bookingText, formatRate, formatSaleEnd, pick } from "@/lib/booking-i18n";
 import { PackagePrice } from "@/components/booking/PackagePrice";
+import { Pic } from "@/components/landing/campaign/Pic";
 import { StickyCta } from "@/components/landing/campaign/StickyCta";
 import { HeroVideo, ReelsStrip } from "@/components/landing/campaign/media";
 import { captionsOf, safeMedia, type Media } from "@/lib/landing-media";
 import { CampaignBooking, OpenBookingLink } from "@/components/landing/campaign/CampaignBooking";
 import { PageFlags } from "@/components/landing/campaign/PageFlags";
-import { LinkedCta, LinkedOffers, LinkedPanel, LinkedProvider } from "@/components/landing/campaign/Linked";
+import { LinkedCta, LinkedLanguages, LinkedOffers, LinkedPanel, LinkedProvider, PromotionBand, StickyPrice } from "@/components/landing/campaign/Linked";
 import { runningOffer, YearEndBand, type RunningOffer } from "@/components/landing/campaign/YearEndBand";
+import { CompactHeader } from "@/components/site/CompactHeader";
+import { CompactFooter } from "@/components/Footer";
+import { chromeText } from "@/lib/i18n/chrome";
+import type { SpLocale } from "@/lib/service-pages";
 import { getProject } from "@/lib/portfolio";
 import { getProjectAr } from "@/lib/portfolio.ar";
 
@@ -24,28 +29,35 @@ const arr = <T,>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const hex = (v: unknown, fallback: string) => (typeof v === "string" && HEX.test(v) ? v : fallback);
 
-/** Design tokens from the page's design block, validated again here: only hex colours reach CSS. */
+/**
+ * Ad pages look like Netwitcher. The page's own colours count only where the
+ * Hub says they were chosen on purpose (`customColors`), and then only as hex
+ * values, so nothing else can reach the CSS.
+ */
 export function campaignTheme(design: HubBlock | undefined): CSSProperties {
   const p = design?.props ?? {};
-  const radius = p.radius === "soft" ? 8 : p.radius === "pill" ? 26 : 14;
-  const accent = hex(p.accentColor, "#6D3FE3");
-  const ink = hex(p.textColor, "#13102E");
+  const own = p.customColors === true;
+  const from = (v: unknown, fallback: string, brand: string) => (own ? hex(v, fallback) : brand);
+  const radius = !own || p.radius === "pill" ? 999 : p.radius === "soft" ? 8 : 14;
+  const accent = from(p.accentColor, "#6D35DD", "var(--nw-chosen)");
+  const ink = from(p.textColor, "#150A33", "var(--nw-ink)");
   return {
-    "--lp-cta": hex(p.ctaColor, "#FFD02A"),
-    "--lp-cta-text": hex(p.ctaTextColor, "#13102E"),
+    // The one action, and the marker for an offer or a highlighted word.
+    "--lp-cta": from(p.ctaColor, "#150A33", "var(--nw-action)"),
+    "--lp-cta-text": from(p.ctaTextColor, "#FFFFFF", "var(--nw-action-text)"),
+    "--lp-mark": from(p.ctaColor, "#F5D33D", "var(--nw-offer)"),
+    "--lp-mark-text": from(p.ctaTextColor, "#150A33", "var(--nw-offer-text)"),
     "--lp-accent": accent,
-    "--lp-accent-soft": `color-mix(in srgb, ${accent} 9%, white)`,
+    "--lp-accent-soft": own ? `color-mix(in srgb, ${accent} 9%, white)` : "var(--nw-chosen-fill)",
     "--lp-ink": ink,
-    "--lp-line": `color-mix(in srgb, ${ink} 15%, white)`,
-    "--lp-mute": `color-mix(in srgb, ${ink} 4%, white)`,
-    // Secondary text follows the page's ink instead of the website's violet greys.
-    "--color-ink-2": `color-mix(in srgb, ${ink} 82%, white)`,
-    "--color-ink-3": `color-mix(in srgb, ${ink} 68%, white)`,
-    "--lp-bg-from": hex(p.backgroundFrom, "#FFFFFF"),
-    "--lp-bg-to": hex(p.backgroundTo, "#FFFFFF"),
+    "--lp-line": own ? `color-mix(in srgb, ${ink} 15%, white)` : "var(--nw-line)",
+    "--lp-mute": own ? `color-mix(in srgb, ${ink} 4%, white)` : "var(--nw-paper-2)",
+    ...(own ? { "--color-ink-2": `color-mix(in srgb, ${ink} 82%, white)`, "--color-ink-3": `color-mix(in srgb, ${ink} 68%, white)` } : {}),
+    "--lp-bg-from": from(p.backgroundFrom, "#FFFFFF", "var(--nw-paper)"),
+    "--lp-bg-to": from(p.backgroundTo, "#FFFFFF", "var(--nw-paper)"),
     "--lp-radius-btn": `${radius}px`,
-    "--lp-radius-card": `${Math.max(8, radius)}px`,
-    "--lp-radius-media": `${Math.max(10, radius + 6)}px`,
+    "--lp-radius-card": own ? `${Math.min(28, Math.max(8, radius))}px` : "var(--nw-r-card)",
+    "--lp-radius-media": own ? `${Math.min(28, Math.max(10, radius + 6))}px` : "var(--nw-r-card)",
   } as CSSProperties;
 }
 
@@ -60,7 +72,7 @@ function Headline({ text, highlight }: { text: string; highlight: string }) {
   return (
     <>
       {text.slice(0, i)}
-      <span className="underline decoration-[var(--lp-cta)] decoration-[0.12em] underline-offset-[0.2em]">{highlight}</span>
+      <span className="underline decoration-[var(--lp-mark)] decoration-[0.12em] underline-offset-[0.2em]">{highlight}</span>
       {text.slice(i + highlight.length)}
     </>
   );
@@ -73,7 +85,7 @@ function Headline({ text, highlight }: { text: string; highlight: string }) {
  * running offer, a band with a countdown leads the page. Everything comes from
  * the Hub page and the live catalogue.
  */
-export function CampaignLanding({ page, locale, hub: catalogue, carry, fallbackHref, whatsappHref, renderOther }: { page: HubLandingPage; locale: Locale; hub: HubService | null; carry: string; fallbackHref: string; whatsappHref: string; renderOther: (block: HubBlock, index: number) => Promise<ReactNode> | ReactNode }) {
+export function CampaignLanding({ page, locale, hub: catalogue, carry, fallbackHref, whatsappHref, languages, renderOther }: { /** Languages the advertised service exists in. */ languages: SpLocale[]; page: HubLandingPage; locale: Locale; hub: HubService | null; carry: string; fallbackHref: string; whatsappHref: string; renderOther: (block: HubBlock, index: number) => Promise<ReactNode> | ReactNode }) {
   const ui = UI[locale];
   const linked = page.campaign;
   // A linked campaign never shows the older catalogue's packages next to its own.
@@ -97,31 +109,43 @@ export function CampaignLanding({ page, locale, hub: catalogue, carry, fallbackH
   const dp = design?.props ?? {};
   // The seasonal look needs a real running offer: no offer, no band and no countdown.
   const saleEnds = (linked?.offers ?? []).map((o) => o.sale?.endsAt).filter((x): x is string => Boolean(x)).sort((a, b) => Date.parse(a) - Date.parse(b));
-  const offer = dp.skin === "yearEnd" ? (linked ? (saleEnds.length ? { endsAt: saleEnds[0], serverNow: serverNow() } : null) : runningOffer(offered)) : null;
+  const promotion = (linked?.offers ?? []).some((o) => o.sale && o.promotion?.title);
+  // The older seasonal look stays for pages whose offer has no text of its own in the Hub yet.
+  const offer = dp.skin === "yearEnd" && !promotion ? (linked ? (saleEnds.length ? { endsAt: saleEnds[0], serverNow: serverNow() } : null) : runningOffer(offered)) : null;
   const arrow = <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 shrink-0 -scale-x-100 rtl:scale-x-100"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
   const sub = lead ? pick(lead.description, locale) || [lead.durationMinutes ? ui.hours(String(Math.round((lead.durationMinutes / 60) * 10) / 10)) : null, lead.deliverableCount ? ui.outputs(lead.deliverableCount) : null].filter(Boolean).join(" · ") : "";
 
   // The remaining sections keep the page order (hero, design and reels are placed above).
   const rest = blocks.map((b, i) => [b, i] as const).filter(([b]) => !["hero", "design", "reels"].includes(b.type));
   const pkgBlock = blocks.find((b) => b.type === "packages")?.props;
-  const offersSection = linked ? <LinkedOffers key="offers" headline={str(pkgBlock?.headline)} intro={str(pkgBlock?.intro)} heading={H2} button="mt-auto flex min-h-11 items-center justify-center rounded-[var(--lp-radius-btn)] border border-[var(--lp-ink)] px-6 py-2 text-center font-heading font-bold transition hover:bg-[var(--lp-mute)]" /> : null;
+  const offersSection = linked ? <LinkedOffers key="offers" headline={str(pkgBlock?.headline)} intro={str(pkgBlock?.intro)} heading={H2} button="mt-auto flex min-h-[48px] items-center justify-center rounded-[var(--lp-radius-btn)] border border-[var(--lp-ink)] px-6 py-2 text-center font-heading font-bold transition hover:bg-[var(--lp-mute)]" /> : null;
 
   const body = (
-    <div style={campaignTheme(design)} className="nw-campaign bg-[linear-gradient(180deg,var(--lp-bg-from)_0%,var(--lp-bg-to)_100%)] pt-[72px] text-[var(--lp-ink)] lg:pt-[92px]" data-testid="campaign-page">
-      <PageFlags whatsapp={dp.showWhatsApp !== false} header={dp.showHeader !== false} footer={dp.showFooter !== false} />
+    <div style={campaignTheme(design)} className="nw-campaign bg-[linear-gradient(180deg,var(--lp-bg-from)_0%,var(--lp-bg-to)_100%)] text-[var(--lp-ink)]" data-chrome="compact" data-testid="campaign-page">
+      {/* WhatsApp sits in the header and under the offer, so no third button floats over the page. */}
+      <PageFlags whatsapp={false} />
+      {dp.showHeader !== false && (
+        <CompactHeader
+          locale={locale}
+          contact={dp.showWhatsApp !== false ? whatsappHref : undefined}
+          contactLabel={chromeText(locale).footer.whatsappLink}
+          languages={linked && <LinkedLanguages label={chromeText(locale).languages} locales={languages} />}
+          action={linked?.available ? <LinkedCta where="header" className="nw-btn nw-btn-s" /> : null}
+        />
+      )}
+      {linked && promotion && <PromotionBand serverNow={serverNow()} />}
       {offer && <YearEndBand offer={offer} locale={locale} />}
-      <section className={`mx-auto grid max-w-[1200px] gap-x-14 px-4 pb-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_460px] lg:pb-20 lg:pt-12 ${hasMedia ? "" : "pt-8"}`}>
+      <section className={`mx-auto grid max-w-[1240px] gap-x-14 px-4 pb-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_440px] lg:px-8 lg:pb-24 lg:pt-12 ${hasMedia ? "" : "pt-8"}`}>
         <div className="min-w-0">
           <div className="flex flex-col">
             {hasMedia && (
               <figure className="relative -mx-4 sm:mx-0 sm:mt-6 lg:order-3 lg:mt-8">
                 {video ? (
-                  <HeroVideo video={video} closeLabel={ui.close} playLabel={ui.play} compact={Boolean(linked)} />
+                  <HeroVideo video={video} captioned={Boolean(str(h.location))} closeLabel={ui.close} playLabel={ui.play} compact={Boolean(linked)} />
                 ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={image!.src} alt={image!.alt ?? ""} fetchPriority="high" className="aspect-video w-full object-cover object-[50%_60%] sm:rounded-[var(--lp-radius-media)] lg:aspect-video" />
+                  <Pic src={image!.src} alt={image!.alt ?? ""} first sizes="(max-width: 639px) 78vw, (max-width: 1023px) 100vw, 720px" className="aspect-video w-full object-cover object-[50%_60%] sm:rounded-[var(--lp-radius-media)] lg:aspect-video" />
                 )}
-                {str(h.location) && <figcaption className="absolute bottom-0 start-0 bg-[var(--lp-bg-from)] pe-4 ps-4 pt-2 text-sm font-medium text-ink-2 sm:ps-3" data-testid="hero-location">{str(h.location)}</figcaption>}
+                {str(h.location) && <figcaption className="pointer-events-none absolute bottom-3 start-4 rounded-full bg-[rgba(21,10,51,.78)] px-3.5 py-1.5 text-[0.9rem] font-bold text-white sm:start-3" data-testid="hero-location">{str(h.location)}</figcaption>}
               </figure>
             )}
             <h1 className="mt-5 text-balance font-heading text-[2rem] font-bold leading-[1.3] text-[var(--lp-ink)] sm:text-[2.6rem] lg:order-1 lg:mt-0 lg:text-[3.1rem] lg:leading-[1.25]">
@@ -140,7 +164,7 @@ export function CampaignLanding({ page, locale, hub: catalogue, carry, fallbackH
                 </div>
               </div>
             )}
-            {linked && <div className="mt-4 border-t border-[var(--lp-line)] pt-4 lg:hidden"><LinkedPanel name="hero-offer" cta={CTA} testId="hero-cta" whatsapp={whatsappHref} /></div>}
+            {linked && <div className="mt-5 lg:hidden"><LinkedPanel name="hero-offer" cta={CTA} testId="hero-cta" whatsapp={whatsappHref} /></div>}
             {!linked && ctaLabel && (
               <div className="mt-5 lg:hidden">
                 {bookable ? (
@@ -156,7 +180,7 @@ export function CampaignLanding({ page, locale, hub: catalogue, carry, fallbackH
 
         {linked && (
           <aside className="hidden min-w-0 lg:block">
-            <div className="sticky top-24 rounded-[var(--lp-radius-card)] border border-[var(--lp-line)] bg-white p-7"><LinkedPanel name="panel-offer" cta={CTA} whatsapp={whatsappHref} /></div>
+            <div className="sticky top-24 rounded-[var(--lp-radius-card)] bg-white p-7 shadow-[0_0_0_1px_var(--lp-line)]"><LinkedPanel name="panel-offer" cta={CTA} whatsapp={whatsappHref} /></div>
           </aside>
         )}
         {hub && bookable && (
@@ -179,10 +203,10 @@ export function CampaignLanding({ page, locale, hub: catalogue, carry, fallbackH
       </section>
       {linked && !pkgBlock && offersSection}
       {rest.map(([b, i]) => linked && b.type === "packages" ? offersSection : linked && b.type === "cta" ? (
-        <section key={b.id} className="bg-[var(--lp-cta)] text-[var(--lp-cta-text)]" data-testid="section-cta">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-12 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:py-20">
-            <div><h2 className={H2}>{str(b.props.headline)}</h2>{str(b.props.subline) && <p className="mt-2 max-w-[55ch] text-[1.05rem] leading-relaxed">{str(b.props.subline)}</p>}</div>
-            <LinkedCta where="final-cta" className="flex min-h-[52px] shrink-0 items-center justify-center rounded-[var(--lp-radius-btn)] bg-[var(--lp-ink)] px-8 py-2 text-center font-heading text-[1.1rem] font-bold text-white transition hover:brightness-125" />
+        <section key={b.id} className="bg-[var(--lp-accent-soft)]" data-testid="section-cta">
+          <div className="mx-auto flex max-w-[1240px] flex-col gap-6 px-4 py-14 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:py-24">
+            <div><h2 className={H2}>{str(b.props.headline)}</h2>{str(b.props.subline) && <p className="mt-2 max-w-[55ch] text-[1.05rem] leading-relaxed text-ink-2">{str(b.props.subline)}</p>}</div>
+            <div className="shrink-0 lg:w-[300px]"><LinkedCta where="final-cta" className={CTA} /></div>
           </div>
         </section>
       ) : (
@@ -191,7 +215,7 @@ export function CampaignLanding({ page, locale, hub: catalogue, carry, fallbackH
       {linked ? linked.available && dp.stickyCta !== false && (
         <>
           <div aria-hidden className="h-[76px] lg:hidden" />
-          <StickyCta><LinkedCta where="sticky" className={CTA} /></StickyCta>
+          <StickyCta><StickyPrice /><LinkedCta where="sticky" className={CTA} /></StickyCta>
         </>
       ) : ctaLabel && dp.stickyCta !== false && (
         <>
@@ -201,13 +225,14 @@ export function CampaignLanding({ page, locale, hub: catalogue, carry, fallbackH
           </StickyCta>
         </>
       )}
+      <CompactFooter locale={locale} />
     </div>
   );
   return linked ? <LinkedProvider data={linked} locale={locale} carry={carry}>{body}</LinkedProvider> : body;
 }
 
 const serverNow = () => Date.now();
-const CTA = "flex h-[52px] w-full items-center justify-center gap-2.5 rounded-[var(--lp-radius-btn,14px)] bg-[var(--lp-cta,#FFD02A)] px-6 font-heading text-[1.1rem] font-bold text-[var(--lp-cta-text,#13102E)] transition hover:brightness-95 active:scale-[0.99]";
+const CTA = "flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-[var(--lp-radius-btn,999px)] bg-[var(--lp-cta,var(--nw-action))] px-6 py-2 text-center font-heading text-[1.05rem] font-bold text-[var(--lp-cta-text,#fff)] transition duration-200 hover:opacity-90 active:scale-[0.98]";
 /** Price panels side by side on wide screens, by number of packages. */
 const COLUMNS: Record<number, string> = { 1: "lg:max-w-[420px]", 2: "lg:grid-cols-2", 3: "lg:grid-cols-[1fr_1.15fr_1fr]", 4: "sm:grid-cols-2 lg:grid-cols-4" };
 const H2 = "text-balance font-heading text-[1.75rem] font-bold leading-tight lg:text-[2.4rem]";
@@ -217,7 +242,7 @@ const SPLIT = "grid gap-6 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] lg:ga
 async function CampaignSection({ block, index, locale, bookingHref, bookable, offered, offer, render }: { block: HubBlock; index: number; locale: Locale; bookingHref: string; bookable: boolean; offered: HubPackage[]; offer: RunningOffer | null; render: (block: HubBlock, index: number) => Promise<ReactNode> | ReactNode }) {
   const ui = UI[locale];
   const p = block.props;
-  const wrap = (children: ReactNode, testId?: string, outer = "") => <section className={outer} data-testid={testId}><div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 lg:py-20">{children}</div></section>;
+  const wrap = (children: ReactNode, testId?: string, outer = "") => <section className={outer} data-testid={testId}><div className="mx-auto max-w-[1240px] px-4 py-14 sm:px-6 lg:px-8 lg:py-24">{children}</div></section>;
   const title = (t: string) => (t ? <h2 className={H2}>{t}</h2> : null);
   switch (block.type) {
     case "features": {
@@ -273,18 +298,18 @@ async function CampaignSection({ block, index, locale, bookingHref, bookable, of
             {offered.map((x) => {
               // The recommended package is a solid yellow panel, taller than its neighbours; the others stay outlined.
               const top = x.highlighted;
-              const text = top ? "text-[var(--lp-cta-text)]" : dark ? "text-white/85" : "text-ink-2";
+              const text = top ? "text-[var(--lp-mark-text)]" : dark ? "text-white/85" : "text-ink-2";
               return (
                 <li
                   key={x.key}
                   data-testid={`price-${x.key}`}
-                  className={`flex flex-col rounded-[var(--lp-radius-card)] px-5 py-6 lg:px-7 ${top ? "bg-[var(--lp-cta)] text-[var(--lp-cta-text)] lg:py-12" : `border lg:py-8 ${dark ? "border-white/25" : "border-[var(--lp-line)] bg-white"}`}`}
+                  className={`flex flex-col rounded-[var(--lp-radius-card)] px-5 py-6 lg:px-7 ${top ? "bg-[var(--lp-mark)] text-[var(--lp-mark-text)] lg:py-12" : `border lg:py-8 ${dark ? "border-white/25" : "border-[var(--lp-line)] bg-white"}`}`}
                 >
-                  {top && <p className="mb-4 self-start rounded-[5px] bg-[var(--lp-cta-text)] px-3 py-1 font-heading text-[0.95rem] font-bold text-white" data-testid="recommended">{ui.recommended}</p>}
+                  {top && <p className="mb-4 self-start rounded-full bg-[var(--lp-mark-text)] px-3 py-1 font-heading text-[0.95rem] font-bold text-white" data-testid="recommended">{ui.recommended}</p>}
                   <h3 className={`font-heading font-bold leading-snug ${top ? "text-[1.55rem] lg:text-[1.8rem]" : "text-[1.3rem]"}`}>{pick(x.name, locale)}</h3>
-                  <PackagePrice pkg={x} locale={locale} className="mt-3" size={top ? "text-[2.7rem] lg:text-[3.2rem]" : "text-[2.1rem]"} muted={top ? "text-[var(--lp-cta-text)]/80" : soft} />
+                  <PackagePrice pkg={x} locale={locale} className="mt-3" size={top ? "text-[2.7rem] lg:text-[3.2rem]" : "text-[2.1rem]"} muted={top ? "text-[var(--lp-mark-text)]/80" : soft} />
                   {x.deliverables.length > 0 ? (
-                    <ul className={`mt-4 space-y-1.5 border-t pt-4 leading-relaxed ${text} ${top ? "border-[var(--lp-cta-text)]/25 font-medium" : dark ? "border-white/20" : "border-[var(--lp-line)]"}`}>{x.deliverables.map((d, i) => <li key={i}>{pick(d, locale)}</li>)}</ul>
+                    <ul className={`mt-4 space-y-1.5 border-t pt-4 leading-relaxed ${text} ${top ? "border-[var(--lp-mark-text)]/25 font-medium" : dark ? "border-white/20" : "border-[var(--lp-line)]"}`}>{x.deliverables.map((d, i) => <li key={i}>{pick(d, locale)}</li>)}</ul>
                   ) : (
                     <p className={`mt-4 ${text}`}>{pick(x.description, locale)}</p>
                   )}
@@ -294,7 +319,7 @@ async function CampaignSection({ block, index, locale, bookingHref, bookable, of
                       where="packages"
                       pkg={x.key}
                       label={`${ui.choose}: ${pick(x.name, locale)}`}
-                      className={`mt-6 flex items-center justify-center rounded-[var(--lp-radius-btn)] px-6 font-heading font-bold transition ${top ? "h-[52px] bg-[var(--lp-cta-text)] text-[1.1rem] text-white hover:opacity-90" : dark ? "h-11 border border-white/50 hover:bg-white/10" : "h-11 border border-[var(--lp-ink)] hover:bg-[var(--lp-mute)]"}`}
+                      className={`mt-6 flex items-center justify-center rounded-[var(--lp-radius-btn)] px-6 font-heading font-bold transition ${top ? "h-[52px] bg-[var(--lp-mark-text)] text-[1.1rem] text-white hover:opacity-90" : dark ? "h-11 border border-white/50 hover:bg-white/10" : "h-11 border border-[var(--lp-ink)] hover:bg-[var(--lp-mute)]"}`}
                     >
                       {ui.choose}
                     </OpenBookingLink>
@@ -323,8 +348,7 @@ async function CampaignSection({ block, index, locale, bookingHref, bookable, of
               const wide = items.length % 2 === 1 && n === 0;
               return (
                 <figure key={i.src} className={wide ? "relative col-span-2" : ""}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={i.src} alt={i.alt ?? ""} loading="lazy" className={`w-full rounded-[var(--lp-radius-media)] object-cover ${wide ? "aspect-[5/4] lg:absolute lg:inset-0 lg:aspect-auto lg:h-full" : "aspect-[3/4]"}`} />
+                  <Pic src={i.src} alt={i.alt ?? ""} sizes={wide ? "(max-width: 1023px) 100vw, 600px" : "(max-width: 1023px) 50vw, 320px"} className={`w-full rounded-[var(--lp-radius-media)] object-cover ${wide ? "aspect-[5/4] lg:absolute lg:inset-0 lg:aspect-auto lg:h-full" : "aspect-[3/4]"}`} />
                   {i.caption && <figcaption className={`mt-2 text-sm text-ink-3 ${wide ? "lg:sr-only" : ""}`}>{i.caption}</figcaption>}
                 </figure>
               );
@@ -346,8 +370,7 @@ async function CampaignSection({ block, index, locale, bookingHref, bookable, of
               const shop = x.tiktokShopSection;
               return (
                 <article key={x.slug} className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center lg:gap-14">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={x.cover.src} alt={x.cover.alt} loading="lazy" className="aspect-[16/10] w-full rounded-[var(--lp-radius-media)] bg-[var(--lp-mute)] object-cover" />
+                  <Pic src={x.cover.src} alt={x.cover.alt} sizes="(max-width: 1023px) 100vw, 620px" className="aspect-[16/10] w-full rounded-[var(--lp-radius-media)] bg-[var(--lp-mute)] object-cover" />
                   <div>
                     <h3 className="font-heading text-[1.35rem] font-bold leading-snug">{x.client}</h3>
                     <p className="mt-1.5 leading-relaxed text-ink-2">{shop ? shop.intro : x.description}</p>
@@ -364,7 +387,7 @@ async function CampaignSection({ block, index, locale, bookingHref, bookable, of
                         <p className="mt-2 text-[13px] text-ink-3">{shop.period} (TikTok Shop)</p>
                       </>
                     )}
-                    <a href={withLocale(`/portfolio/${x.slug}`, locale)} className="mt-4 inline-block font-bold underline decoration-[var(--lp-cta)] decoration-2 underline-offset-[6px]">{ui.project}</a>
+                    <a href={withLocale(`/portfolio/${x.slug}`, locale)} className="mt-4 inline-block font-bold underline decoration-[var(--lp-mark)] decoration-2 underline-offset-[6px]">{ui.project}</a>
                   </div>
                 </article>
               );
@@ -385,7 +408,7 @@ async function CampaignSection({ block, index, locale, bookingHref, bookable, of
           {c?.label && bookable && <OpenBookingLink href={bookingHref} where="final-cta" className="flex h-[52px] shrink-0 items-center justify-center rounded-[var(--lp-radius-btn)] bg-[var(--lp-ink)] px-8 font-heading text-[1.1rem] font-bold text-white transition hover:brightness-125">{c.label}</OpenBookingLink>}
         </div>,
         "section-cta",
-        "bg-[var(--lp-cta)] text-[var(--lp-cta-text)]",
+        "bg-[var(--lp-mark)] text-[var(--lp-mark-text)]",
       );
     }
     case "text":

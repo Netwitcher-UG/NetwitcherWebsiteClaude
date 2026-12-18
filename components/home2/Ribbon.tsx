@@ -1,16 +1,8 @@
 "use client";
 
 import { useRef } from "react";
-import {
-  motion,
-  useAnimationFrame,
-  useMotionValue,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-  useVelocity,
-} from "framer-motion";
+import { motion, useAnimationFrame, useMotionValue, useScroll, useSpring, useTransform, useVelocity } from "framer-motion";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { ARROW_COLORS, ARROW_PATH, STAR_ORDER } from "@/components/arrows";
 import type { Locale } from "@/lib/i18n/locale";
 

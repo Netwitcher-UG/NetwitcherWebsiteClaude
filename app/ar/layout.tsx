@@ -3,9 +3,9 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { SiteConsent } from "@/components/SiteConsent";
-import { site } from "@/lib/site";
+import { postalAddress, site } from "@/lib/site";
 import { ar as t } from "@/lib/i18n/dictionary";
-import { cairo, tajawal } from "@/lib/i18n/fonts";
+import { arabicSiteFonts } from "@/lib/i18n/fonts";
 import "../globals.css";
 
 // The measurement settings come from the Hub: static pages have to notice a change there, also when it was unreachable during the build.
@@ -56,11 +56,7 @@ const jsonLd = {
   url: site.url,
   email: site.email,
   telephone: site.phone,
-  address: {
-    "@type": "PostalAddress",
-    addressLocality: site.city,
-    addressCountry: "DE",
-  },
+  address: postalAddress,
   areaServed: ["Berlin", "Deutschland"],
   sameAs: [site.instagram, site.linkedin, site.tiktok],
   knowsAbout: [
@@ -81,7 +77,7 @@ export default function ArabicRootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ar" dir="rtl" className={`${cairo.variable} ${tajawal.variable}`}>
+    <html lang="ar" dir="rtl" className={arabicSiteFonts}>
       <body>
         <script
           type="application/ld+json"

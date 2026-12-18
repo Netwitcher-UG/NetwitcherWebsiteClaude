@@ -23,7 +23,7 @@ const styles = {
   ghost: `${base} border-2 border-ink/15 px-7 py-3.5 text-ink hover:border-ink/40 hover:bg-ink/5`,
   whatsapp: `${base} bg-whatsapp px-7 py-3.5 text-white hover:brightness-105`,
   light: `${base} bg-white px-7 py-3.5 text-ink hover:bg-paper-2`,
-  link: "group inline-flex items-center gap-2 font-heading text-sm font-bold uppercase tracking-[0.15em] text-ink transition-colors hover:text-violet",
+  link: "group inline-flex items-center gap-2 font-heading text-sm font-bold uppercase tracking-[0.15em] text-ink transition-colors hover:text-violet-ink",
 } as const;
 
 export type ButtonVariant = keyof typeof styles;

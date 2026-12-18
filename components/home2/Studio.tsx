@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from "framer-motion";
+import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { Reveal } from "@/components/Reveal";
 import { Media } from "@/components/ui/Media";
 import { ButtonLink } from "@/components/Button";
@@ -114,15 +115,16 @@ export function Studio({ locale = "de" }: { locale?: Locale }) {
 
         <div ref={gridRef} className="mt-12 grid grid-cols-2 gap-x-4 gap-y-16 md:mt-16 md:grid-cols-4 md:gap-6">
           <Shot label={L.bts} y={y1}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a video poster cannot load lazily, an image can */}
+            <img src="/media/real/studio-bts-poster.webp" alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
             <video
               ref={videoRef}
-              className="h-full w-full object-cover"
+              className="relative h-full w-full object-cover"
               src="/media/real/studio-bts.mp4"
-              poster="/media/real/studio-bts-poster.webp"
               muted
               loop
               playsInline
-              preload="metadata"
+              preload="none"
               aria-label={media.realBts.alt}
             />
             <span className="absolute start-3 top-3 inline-flex items-center gap-2 rounded-full bg-white/90 px-3 py-1 font-heading text-[11px] font-bold uppercase tracking-[0.16em] text-ink backdrop-blur-sm rtl:tracking-normal">
@@ -151,7 +153,7 @@ export function Studio({ locale = "de" }: { locale?: Locale }) {
                 يسعدنا أن نعرض لك أمثلة حقيقية من أعمال عملائنا في{" "}
                 <Link
                   href={withLocale("/kontakt#termin", locale)}
-                  className="font-semibold text-ink underline underline-offset-4 hover:text-violet"
+                  className="font-semibold text-ink underline underline-offset-4 hover:text-violet-ink"
                 >
                   مكالمة التعارف
                 </Link>
@@ -162,7 +164,7 @@ export function Studio({ locale = "de" }: { locale?: Locale }) {
                 Konkrete Kundencases zeigen wir dir gern im{" "}
                 <Link
                   href="/kontakt#termin"
-                  className="font-semibold text-ink underline underline-offset-4 hover:text-violet"
+                  className="font-semibold text-ink underline underline-offset-4 hover:text-violet-ink"
                 >
                   Erstgespräch
                 </Link>

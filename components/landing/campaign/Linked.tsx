@@ -1,9 +1,14 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { spPath, stillOpen, type CampaignData, type Offer, type Place } from "@/lib/service-pages";
-import { dateLong, duration, isCalendar, offerLine, price, rate, spText, type T } from "@/lib/service-text";
+import { spPath, stillOpen } from "@/lib/service-path";
+import type { CampaignData, Offer, Place } from "@/lib/service-pages";
+import { dateLong, dayNumeric, duration, isCalendar, offerFacts, pieces, price, spText, type T } from "@/lib/service-text";
+import { PriceDisplay } from "@/components/service/price";
+import { Languages } from "@/components/site/Languages";
+import { Countdown } from "@/components/landing/campaign/Countdown";
 import { track } from "@/lib/track";
+import type { SpLocale } from "@/lib/service-pages";
 import type { Locale } from "@/lib/i18n/locale";
 
 /**
@@ -54,78 +59,97 @@ export function LinkedProvider({ data, locale, carry, children }: { data: Campai
 export const ctaKey = (o: Offer) => (o.paymentMode === "FREE" || o.flow === "FREE_CONSULTATION" ? "campFree" : !isCalendar(o) ? (o.payNow ? "campBuy" : "campAsk") : o.payNow ? "campPay" : "campRequest") as "campFree" | "campBuy" | "campAsk" | "campPay" | "campRequest";
 const PLACE_PARAM: Partial<Record<Place, string>> = { STUDIO: "studio", CUSTOMER_SITE: "onsite" };
 
-export function LinkedCta({ where, className, testId, children, alias }: { where: string; className: string; testId?: string; children?: ReactNode; /** This offer instead of the chosen one. */ alias?: string }) {
-  const { data, locale, t, carry, offer: chosen } = useLinked();
-  const offer = alias ? data.offers.find((o) => o.alias === alias) : chosen;
-  if (!offer) return null;
+/** The service's own booking, with the package, the place and the campaign attached. */
+function bookingHref(data: CampaignData, offer: Offer, locale: SpLocale, carry: string, hash = "#book") {
   const q = new URLSearchParams(carry);
   q.set("package", offer.alias);
   const place = offer.location ? PLACE_PARAM[offer.location] : undefined;
   if (place) q.set("location", place);
-  return <a href={`${spPath(locale, data.service)}?${q}#book`} className={className} data-testid={testId} onClick={() => track("booking_cta_clicked", { where, package: offer.alias })}>{t(ctaKey(offer))}{children}</a>;
+  return `${spPath(locale, data.service)}?${q}${hash}`;
+}
+
+export function LinkedCta({ where, className, testId, children, alias }: { where: string; className: string; testId?: string; children?: ReactNode; /** This offer instead of the chosen one. */ alias?: string }) {
+  const { data, locale, t, carry, offer: chosen } = useLinked();
+  const offer = alias ? data.offers.find((o) => o.alias === alias) : chosen;
+  if (!offer) return null;
+  return <a href={bookingHref(data, offer, locale, carry)} className={className} data-testid={testId} onClick={() => track("booking_cta_clicked", { where, package: offer.alias })}>{t(ctaKey(offer))}{children}</a>;
+}
+
+/** A campaign exists in one language. The others lead to the same service with the same package, place and campaign. */
+export function LinkedLanguages({ label, locales }: { label: string; locales: SpLocale[] }) {
+  const { data, locale, carry, offer } = useLinked();
+  const to = Object.fromEntries(locales.filter((l) => l !== locale).map((l) => [l, offer ? bookingHref(data, offer, l, carry, "") : `${spPath(l, data.service)}?${carry}`]));
+  return <Languages locale={locale} label={label} to={to} />;
+}
+
+/** The price next to the button that stays in reach on phones. */
+export function StickyPrice() {
+  const { offer, t, locale } = useLinked();
+  if (!offer?.pricing || offer.priceMode === "QUOTE" || Number(offer.pricing.gross) === 0) return null;
+  return <p className="shrink-0 text-sm leading-tight text-ink-2"><b className="block font-heading text-[1.2rem] text-[var(--lp-ink)]"><bdi dir="ltr">{price(offer.pricing.net, offer.pricing.currency, locale)}</bdi></b>{t("net")}</p>;
+}
+
+/**
+ * The running offer as the Hub describes it: title, last day and, where it is
+ * switched on, the time left until a date can still be confirmed at this price.
+ * Without a running offer there is no band.
+ */
+export function PromotionBand({ serverNow }: { serverNow: number }) {
+  const { offer, locale, t } = useLinked();
+  const p = offer?.sale ? offer.promotion : null;
+  const until = p?.confirmBy ?? p?.endsAt;
+  if (!p?.title || !until) return null;
+  return (
+    <section aria-label={p.title} data-testid="promotion-band" className="bg-[var(--lp-mark)] text-[var(--lp-mark-text)]">
+      <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
+        <p className="text-[0.95rem] leading-snug"><b className="font-heading">{p.title}</b> <span className="block sm:inline">{t(p.confirmBy ? "promoBy" : "campaignUntil", { date: dayNumeric(until) })}</span></p>
+        {p.countdown && <Countdown endsAt={until} serverNow={serverNow} locale={locale} compact />}
+      </div>
+    </section>
+  );
 }
 
 function PlaceChoice({ name }: { name: string }) {
   const { data, t, place, setPlace } = useLinked();
   if (data.locations.length < 2) return null;
   return (
-    <fieldset data-testid={name}>
-      <legend className="mb-2 font-heading font-bold">{t("place")}</legend>
-      <div className="grid grid-cols-2 gap-1 rounded-[var(--lp-radius-btn)] bg-[var(--lp-mute)] p-1">
+    <fieldset data-testid={name} className="nw-choice">
+      <legend>{t("place")}</legend>
+      <div>
         {data.locations.map((p) => (
-          <label key={p} className="relative cursor-pointer">
-            <input type="radio" name={name} className="peer absolute inset-0 size-full cursor-pointer opacity-0" checked={place === p} onChange={() => setPlace(p)} />
-            <span className="flex min-h-[46px] items-center justify-center rounded-[calc(var(--lp-radius-btn)-2px)] px-3 text-center font-bold peer-checked:bg-[var(--lp-ink)] peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--lp-accent)]">{t(`place${p}`)}</span>
-          </label>
+          <label key={p}><input type="radio" name={name} checked={place === p} onChange={() => setPlace(p)} /><span>{t(`place${p}`)}</span></label>
         ))}
       </div>
     </fieldset>
   );
 }
 
-function OfferPrice({ o, big }: { o: Offer; big?: boolean }) {
-  const { t, locale } = useLinked();
-  if (!o.pricing || o.priceMode === "QUOTE") return <p className="font-heading text-[1.5rem] font-bold">{t("onRequest")}</p>;
-  const c = o.pricing.currency;
-  return (
-    <div>
-      <p className="flex flex-wrap items-baseline gap-x-2">
-        {o.priceMode === "FROM" && <span className="text-sm">{t("from")}</span>}
-        <b className={`font-heading font-bold leading-none tabular-nums ${big ? "text-[2.3rem]" : "text-[1.7rem]"}`}><bdi dir="ltr">{price(o.pricing.net, c, locale)}</bdi></b>
-        {o.sale && <s className="opacity-70"><span className="sr-only">{t("regular")} </span><bdi dir="ltr">{price(o.sale.regular.net, c, locale)}</bdi></s>}
-        <span className="text-sm">{t("net")} {t(o.monthly ? "perMonth" : "once")}</span>
-      </p>
-      <p className="mt-1 text-sm opacity-80">{t("inclVat", { gross: `⁦${price(o.pricing.gross, c, locale)}⁩`, rate: rate(o.pricing.taxRatePercent) })}</p>
-    </div>
-  );
-}
-
-const facts = (o: Offer, t: T, locale: Locale) => [o.count ? t("pieces", { n: o.count }) : null, o.durationMinutes ? duration(o.durationMinutes, locale) : null].filter(Boolean).join(" · ");
+const facts = (o: Offer, locale: Locale) => offerFacts(o, locale).join(" · ") || o.summary;
 const until = (o: Offer, t: T, locale: Locale) => (o.campaign?.endsAt ? t("campaignUntil", { date: dateLong(new Date(Date.parse(o.campaign.endsAt) - 1000).toISOString(), locale) }) : null);
 
 /** What do I get, what does it cost, what happens next: on the first screen, with one button. */
 export function LinkedPanel({ name, cta, testId, whatsapp }: { name: string; cta: string; testId?: string; whatsapp: string }) {
-  const { data, locale, t, offer } = useLinked();
+  const { data, locale, t, offer, shown } = useLinked();
   if (!offer) return <Ended whatsapp={whatsapp} cta={cta} />;
-  const line = offerLine(offer, offer.location ?? undefined, locale);
   return (
     <div className="grid gap-4 lg:gap-5" data-testid={name}>
       {data.ended && <p className="rounded-[var(--lp-radius-card)] bg-[var(--lp-mute)] px-4 py-3" role="status">{t("campaignEnded", { label: data.ended.label })}</p>}
       <PlaceChoice name={`${name}-place`} />
-      <div aria-live="polite" className="grid gap-2 lg:gap-3">
-        <div>
-          <p className="font-heading text-[1.25rem] font-bold leading-snug">{offer.name}</p>
-          <p className="mt-1 leading-relaxed text-ink-2">{offer.summary || facts(offer, t, locale)}</p>
-          {line && <p className="text-ink-2">{line}</p>}
+      <div aria-live="polite">
+        <div key={offer.alias} className="nw-swap grid gap-3">
+          <div>
+            <p className="font-heading text-[1.3rem] font-bold leading-snug">{offer.name}</p>
+            <p className="mt-0.5 leading-relaxed text-ink-2">{facts(offer, locale)}</p>
+          </div>
+          <PriceDisplay o={offer} t={t} locale={locale} note from={shown.filter((o) => o.pricing).length > 1 && offer.alias === cheapest(shown)?.alias} />
+          {until(offer, t, locale) && <p className="text-sm">{until(offer, t, locale)}</p>}
         </div>
-        <OfferPrice o={offer} big />
-        {until(offer, t, locale) && <p className="text-sm">{until(offer, t, locale)}</p>}
       </div>
       <div>
         <LinkedCta where={name} className={cta} testId={testId} />
-        <p className="mt-2.5 text-[0.95rem] leading-snug text-ink-2"><b>{t("campNext")}</b> {t(`${ctaKey(offer)}Next`)}</p>
+        <p className="mt-2.5 text-[0.95rem] leading-snug text-ink-2">{t(`${ctaKey(offer)}Next`)}</p>
       </div>
-      <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="justify-self-start py-2 text-[0.95rem] underline underline-offset-4">{t("whatsapp")}</a>
+      <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-self-start text-[0.95rem] font-bold underline underline-offset-4">{t("whatsapp")}</a>
     </div>
   );
 }
@@ -140,49 +164,79 @@ function Ended({ whatsapp, cta }: { whatsapp: string; cta: string }) {
   );
 }
 
-/** Further down: how often, every offer of the place, and what the same budget buys at the other one. */
+const Ticks = ({ items, not }: { items: string[]; not?: boolean }) => (
+  <ul className={`space-y-2 leading-relaxed ${not ? "text-ink-3" : "text-ink-2"}`}>
+    {items.map((d) => (
+      <li key={d} className="flex gap-2.5">
+        <svg viewBox="0 0 24 24" aria-hidden="true" className={`mt-[5px] size-[18px] shrink-0 ${not ? "" : "text-[var(--lp-accent)]"}`}><path d={not ? "M6 12h12" : "M5 12.500l4.500 4.500L19 7.500"} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        {d}
+      </li>
+    ))}
+  </ul>
+);
+
+/**
+ * Further down. Several packages at the chosen place: compare and choose. Only
+ * one: price and button are already on the first screen, so this says what is in
+ * it. Never the same card twice.
+ */
 export function LinkedOffers({ headline, intro, heading, button }: { headline: string; intro: string; heading: string; button: string }) {
   const { data, locale, t, shown, offer } = useLinked();
   const both = shown.some((o) => o.monthly) && shown.some((o) => !o.monthly);
   const [monthly, setMonthly] = useState(false);
   const list = both ? shown.filter((o) => o.monthly === monthly) : shown;
-  if (!shown.length) return null;
-  const cell = (alias: string) => { const o = data.offers.find((x) => x.alias === alias); return o ? <><b>{o.count ? t("pieces", { n: o.count }) : o.name}</b>{o.durationMinutes ? <span className="block text-sm text-ink-3">{duration(o.durationMinutes, locale)}</span> : null}</> : null; };
+  if (!shown.length || !offer) return null;
+  const single = shown.length === 1;
+  const cell = (alias: string) => { const o = data.offers.find((x) => x.alias === alias); return o ? <><b>{o.count ? pieces(o.count, locale) : o.name}</b>{o.durationMinutes ? <span className="block text-sm text-ink-3">{duration(o.durationMinutes, locale)}</span> : null}</> : null; };
+  const budget = data.sameBudget.length > 0 && (
+    <div data-testid="same-budget">
+      <h3 className="font-heading text-[1.3rem] font-bold">{t("budgetTitle")}</h3>
+      <p className="mt-1 text-ink-2">{t("budgetText")}</p>
+      <table className="mt-4 w-full border-collapse bg-white [&_td]:border [&_td]:border-[var(--lp-line)] [&_td]:p-3 [&_td]:align-top [&_th]:border [&_th]:border-[var(--lp-line)] [&_th]:p-3 [&_th]:text-start">
+        <thead><tr><th scope="col">{t("price")}</th><th scope="col">{t("placeSTUDIO")}</th><th scope="col">{t("placeCUSTOMER_SITE")}</th></tr></thead>
+        <tbody>{data.sameBudget.map((x) => <tr key={x.studio + x.onSite}><th scope="row"><bdi dir="ltr">{price(x.net, "EUR", locale)}</bdi> {t("net")}</th><td>{cell(x.studio)}</td><td>{cell(x.onSite)}</td></tr>)}</tbody>
+      </table>
+    </div>
+  );
   return (
     <section className="bg-[var(--lp-mute)]" data-testid="section-packages">
-      <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 lg:py-20">
-        <h2 className={heading}>{headline || t("offersTitle")}</h2>
-        {intro && <p className="mt-2 max-w-[60ch] leading-relaxed text-ink-2">{intro}</p>}
-        <div className="mt-6 grid max-w-[460px] gap-4">
-          <PlaceChoice name="offers-place" />
-          {both && (
-            <fieldset className="flex gap-5">
-              <legend className="sr-only">{t("campOften")}</legend>
-              {[false, true].map((m) => <label key={String(m)} className="flex min-h-11 cursor-pointer items-center gap-2"><input type="radio" name="often" className="size-5 accent-[var(--lp-ink)]" checked={monthly === m} onChange={() => setMonthly(m)} />{t(m ? "perMonth" : "once")}</label>)}
-            </fieldset>
-          )}
-        </div>
-        <ul className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {list.map((o) => (
-            <li key={o.alias} data-testid={`price-${o.alias}`} className={`flex flex-col rounded-[var(--lp-radius-card)] border bg-white px-5 py-6 ${o.alias === offer?.alias ? "border-[var(--lp-ink)]" : "border-[var(--lp-line)]"}`}>
-              <h3 className="font-heading text-[1.3rem] font-bold leading-snug">{o.name}</h3>
-              <p className="mb-3 mt-1 text-ink-2">{facts(o, t, locale) || o.summary}</p>
-              <OfferPrice o={o} />
-              {until(o, t, locale) && <p className="mt-2 text-sm">{until(o, t, locale)}</p>}
-              {o.deliverables.length > 0 && <ul className="mb-5 mt-4 space-y-1.5 border-t border-[var(--lp-line)] pt-4 leading-relaxed text-ink-2">{o.deliverables.map((d) => <li key={d}>{d}</li>)}</ul>}
-              <LinkedCta where="packages" alias={o.alias} className={button} />
-            </li>
-          ))}
-        </ul>
-        {data.sameBudget.length > 0 && (
-          <div className="mt-10 max-w-[760px] overflow-x-auto" data-testid="same-budget">
-            <h3 className="font-heading text-[1.3rem] font-bold">{t("budgetTitle")}</h3>
-            <p className="mt-1 text-ink-2">{t("budgetText")}</p>
-            <table className="mt-4 w-full border-collapse bg-white [&_td]:border [&_td]:border-[var(--lp-line)] [&_td]:p-3 [&_td]:align-top [&_th]:border [&_th]:border-[var(--lp-line)] [&_th]:p-3 [&_th]:text-start">
-              <thead><tr><th scope="col">{t("price")}</th><th scope="col">{t("placeSTUDIO")}</th><th scope="col">{t("placeCUSTOMER_SITE")}</th></tr></thead>
-              <tbody>{data.sameBudget.map((x) => <tr key={x.studio + x.onSite}><th scope="row"><bdi dir="ltr">{price(x.net, "EUR", locale)}</bdi> {t("net")}</th><td>{cell(x.studio)}</td><td>{cell(x.onSite)}</td></tr>)}</tbody>
-            </table>
+      <div className="mx-auto max-w-[1240px] px-4 py-14 sm:px-6 lg:px-8 lg:py-24">
+        {single ? (
+          <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
+            <div key={offer.alias} className="nw-swap">
+              <h2 className={heading}>{t("inPackage")}</h2>
+              <p className="mt-2 text-ink-2"><b>{offer.name}</b> · {facts(offer, locale)}</p>
+              <div className="mt-6 grid gap-5"><Ticks items={offer.deliverables} />{offer.exclusions.length > 0 && <div><p className="mb-2 font-bold">{t("notIncluded")}</p><Ticks items={offer.exclusions} not /></div>}</div>
+            </div>
+            {budget}
           </div>
+        ) : (
+          <>
+            <h2 className={heading}>{headline || t("offersTitle")}</h2>
+            {intro && <p className="mt-2 max-w-[60ch] leading-relaxed text-ink-2">{intro}</p>}
+            <div className="mt-6 grid max-w-[460px] gap-4">
+              <PlaceChoice name="offers-place" />
+              {both && (
+                <fieldset className="flex gap-5">
+                  <legend className="sr-only">{t("campOften")}</legend>
+                  {[false, true].map((m) => <label key={String(m)} className="flex min-h-11 cursor-pointer items-center gap-2"><input type="radio" name="often" className="size-5 accent-[var(--lp-ink)]" checked={monthly === m} onChange={() => setMonthly(m)} />{t(m ? "perMonth" : "once")}</label>)}
+                </fieldset>
+              )}
+            </div>
+            <ul className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {list.map((o) => (
+                <li key={o.alias} data-testid={`price-${o.alias}`} className="flex flex-col rounded-[var(--lp-radius-card)] bg-white p-6 shadow-[0_0_0_1px_var(--lp-line)]">
+                  <h3 className="font-heading text-[1.3rem] font-bold leading-snug">{o.name}</h3>
+                  <p className="mb-4 mt-1 text-ink-2">{facts(o, locale)}</p>
+                  <PriceDisplay o={o} t={t} locale={locale} />
+                  {until(o, t, locale) && <p className="mt-2 text-sm">{until(o, t, locale)}</p>}
+                  {o.deliverables.length > 0 && <div className="mb-6 mt-5 border-t border-[var(--lp-line)] pt-5"><Ticks items={o.deliverables} /></div>}
+                  <LinkedCta where="packages" alias={o.alias} className={button} />
+                </li>
+              ))}
+            </ul>
+            {budget && <div className="mt-12 max-w-[760px]">{budget}</div>}
+          </>
         )}
       </div>
     </section>
