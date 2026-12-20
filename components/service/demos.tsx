@@ -76,21 +76,21 @@ function ShopPath({ L }: { L: Say }) {
   const item = L("عطر للبيت", "Raumduft", "Room scent");
   return (
     <ol className="sp-phones" tabIndex={0} aria-label={L("خطوات الطلب", "Schritte der Bestellung", "Steps of an order")}>
-      <Phone label={L("بيشوف المتجر", "Shop entdecken", "Browse the shop")}>
+      <Phone label={L("يتصفح المتجر", "Shop entdecken", "Browse the shop")}>
         <span className="sp-ui-bar">Frida Home</span>
         <span className="sp-ui-img sp-ui-tall"><Image src="/portfolio/frida-eu/shop-01.webp" alt="" fill sizes="220px" /></span>
         <span className="sp-ui-line" /><span className="sp-ui-line sp-ui-short" />
       </Phone>
-      <Phone label={L("بيفتح المنتج", "Produkt ansehen", "Open a product")}>
+      <Phone label={L("يفتح المنتج", "Produkt ansehen", "Open a product")}>
         <span className="sp-ui-img sp-ui-tall"><Image src="/portfolio/frida-eu/shop-02.webp" alt="" fill sizes="220px" /></span>
-        <b>{item}</b><span className="sp-ui-line" /><span className="sp-ui-btn">{L("زيد عالسلة", "In den Warenkorb", "Add to cart")}</span>
+        <b>{item}</b><span className="sp-ui-line" /><span className="sp-ui-btn">{L("أضف إلى السلة", "In den Warenkorb", "Add to cart")}</span>
       </Phone>
-      <Phone label={L("بيراجع السلة", "Warenkorb prüfen", "Check the cart")}>
+      <Phone label={L("يراجع السلة", "Warenkorb prüfen", "Check the cart")}>
         <span className="sp-ui-bar">{L("السلة", "Warenkorb", "Cart")}</span>
         <span className="sp-ui-row"><span className="sp-ui-img"><Image src="/portfolio/frida-eu/shop-02.webp" alt="" fill sizes="60px" /></span><span><b>{item}</b><small>1 ×</small></span></span>
         <span className="sp-ui-line" /><span className="sp-ui-line sp-ui-short" /><span className="sp-ui-btn">{L("للدفع", "Zur Kasse", "Checkout")}</span>
       </Phone>
-      <Phone label={L("بيدفع", "Bezahlen", "Pay")}>
+      <Phone label={L("يدفع", "Bezahlen", "Pay")}>
         <span className="sp-ui-bar">{L("الدفع", "Kasse", "Checkout")}</span>
         <span className="sp-ui-field">{L("العنوان", "Adresse", "Address")}</span><span className="sp-ui-field">{L("الشحن", "Versand", "Shipping")}</span><span className="sp-ui-field">{L("طريقة الدفع", "Zahlungsart", "Payment method")}</span>
         <span className="sp-ui-btn sp-ui-done"><Icon name="check" size={16} />{L("تم الطلب", "Bestellt", "Ordered")}</span>
@@ -106,27 +106,27 @@ function Channels({ L }: { L: Say }) {
     [L("الثلاثاء", "Dienstag", "Tuesday"), L("نعدّل المخزون", "Bestände abgleichen", "Update stock"), [true, true, true, true]],
     [L("الأربعاء", "Mittwoch", "Wednesday"), L("نحسّن نصوص وصور المنتجات", "Texte und Bilder verbessern", "Improve texts and images"), [true, true, false, false]],
     [L("الخميس", "Donnerstag", "Thursday"), L("نراجع الأسعار", "Preise prüfen", "Review prices"), [true, true, true, false]],
-    [L("الجمعة", "Freitag", "Friday"), L("ملخص الأسبوع إلك", "Wochenübersicht an Sie", "Weekly summary to you"), [true, true, true, true]],
+    [L("الجمعة", "Freitag", "Friday"), L("ملخص الأسبوع لك", "Wochenübersicht an dich", "Weekly summary to you"), [true, true, true, true]],
   ];
   return (
     <div className="sp-table" tabIndex={0} role="region" aria-label={L("مهام الأسبوع حسب المتجر", "Wochenaufgaben je Kanal", "Weekly tasks per channel")}>
       <table>
         <thead><tr><th scope="col">{L("المهمة", "Aufgabe", "Task")}</th>{channels.map((c) => <th scope="col" key={c}><bdi>{c}</bdi></th>)}</tr></thead>
-        <tbody>{rows.map(([day, task, on]) => <tr key={day}><th scope="row"><small>{day}</small>{task}</th>{on.map((x, i) => <td key={i}>{x ? <><Icon name="check" size={20} /><span className="sr">{L("إي", "ja", "yes")}</span></> : <span className="sr">{L("لأ", "nein", "no")}</span>}</td>)}</tr>)}</tbody>
+        <tbody>{rows.map(([day, task, on]) => <tr key={day}><th scope="row"><small>{day}</small>{task}</th>{on.map((x, i) => <td key={i}>{x ? <><Icon name="check" size={20} /><span className="sr">{L("نعم", "ja", "yes")}</span></> : <span className="sr">{L("لا", "nein", "no")}</span>}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );
 }
 
 function TikTok({ page, L }: { page: ServicePageData; L: Say }) {
-  const setup = [L("منجهّز الحساب والمستندات معك", "Konto und Unterlagen mit Ihnen vorbereiten", "Prepare the account and documents with you"), L("منربط المتجر", "Shop verbinden", "Connect the shop"), L("منضيف المنتجات المتفق عليها", "Vereinbarte Produkte anlegen", "Add the agreed products"), L("منسلّمك المتجر وهو جاهز للمراجعة من تيك توك", "Übergabe, sobald TikTok prüfen kann", "Hand over once TikTok can review it")];
-  const manage = [L("منحدّث المنتجات والأسعار", "Produkte und Preise pflegen", "Keep products and prices up to date"), L("منتابع الطلبات", "Bestellungen im Blick behalten", "Keep an eye on orders"), L("منربط الفيديوهات بالمنتجات", "Videos mit Produkten verknüpfen", "Link videos to products"), L("بتوصلك نظرة شهرية", "Monatlicher Überblick für Sie", "A monthly overview for you")];
+  const setup = [L("نجهّز الحساب والمستندات معك", "Konto und Unterlagen mit dir vorbereiten", "Prepare the account and documents with you"), L("نربط المتجر", "Shop verbinden", "Connect the shop"), L("نضيف المنتجات المتفق عليها", "Vereinbarte Produkte anlegen", "Add the agreed products"), L("نسلّمك المتجر وهو جاهز للمراجعة من تيك توك", "Übergabe, sobald TikTok prüfen kann", "Hand over once TikTok can review it")];
+  const manage = [L("نحدّث المنتجات والأسعار", "Produkte und Preise pflegen", "Keep products and prices up to date"), L("نتابع الطلبات", "Bestellungen im Blick behalten", "Keep an eye on orders"), L("نربط الفيديوهات بالمنتجات", "Videos mit Produkten verknüpfen", "Link videos to products"), L("تصلك نظرة شهرية", "Monatlicher Überblick für dich", "A monthly overview for you")];
   return (
     <div className="sp-tiktok">
       <div className="sp-vertical" aria-hidden="true">
         <Image src="/portfolio/frida-eu/duftwelten.webp" alt="" fill sizes="280px" />
         <span className="sp-play"><Play size={26} /></span>
-        <span className="sp-ui-product"><span className="sp-ui-img"><Image src="/portfolio/frida-eu/shop-02.webp" alt="" fill sizes="60px" /></span><span><b>{L("عطر للبيت", "Raumduft", "Room scent")}</b><small>{L("اشتري من الفيديو", "Direkt im Video kaufen", "Buy from the video")}</small></span></span>
+        <span className="sp-ui-product"><span className="sp-ui-img"><Image src="/portfolio/frida-eu/shop-02.webp" alt="" fill sizes="60px" /></span><span><b>{L("عطر للبيت", "Raumduft", "Room scent")}</b><small>{L("اشترِ من الفيديو", "Direkt im Video kaufen", "Buy from the video")}</small></span></span>
       </div>
       <div>
         <GroupSwitch label={L("تجهيز أو إدارة", "Einrichten oder betreuen", "Set up or manage")} name="sp-demo-group" />
@@ -139,9 +139,9 @@ function TikTok({ page, L }: { page: ServicePageData; L: Say }) {
 function Identity({ L }: { L: Say }) {
   return (
     <ul className="sp-identity">
-      <li className="sp-id-wall"><Image src="/media/real/brand-desk-wide.webp" alt={L("شعار نتويتشر مضوّي بمكتبنا", "Leuchtendes Netwitcher-Logo in unserem Büro", "The lit Netwitcher logo in our office")} fill sizes="(max-width: 1024px) 94vw, 600px" /><span className="sp-tag">{L("بالمكتب", "Im Büro", "In the office")}</span></li>
-      <li className="sp-id-card"><div aria-hidden="true"><BrandStar size={44} /><BrandWordmark height={12} /><small>Berlin</small></div><span>{L("كرت شخصي", "Visitenkarte", "Business card")}</span></li>
-      <li className="sp-id-post"><div aria-hidden="true"><BrandStar size={74} /></div><span>{L("سوشال ميديا", "Social Media", "Social media")}</span></li>
+      <li className="sp-id-wall"><Image src="/media/real/brand-desk-wide.webp" alt={L("شعار نتويتشر مضيء في مكتبنا", "Leuchtendes Netwitcher-Logo in unserem Büro", "The lit Netwitcher logo in our office")} fill sizes="(max-width: 1024px) 94vw, 600px" /><span className="sp-tag">{L("في المكتب", "Im Büro", "In the office")}</span></li>
+      <li className="sp-id-card"><div aria-hidden="true"><BrandStar size={44} /><BrandWordmark height={12} /><small>Berlin</small></div><span>{L("بطاقة عمل", "Visitenkarte", "Business card")}</span></li>
+      <li className="sp-id-post"><div aria-hidden="true"><BrandStar size={74} /></div><span>{L("وسائل التواصل", "Social Media", "Social media")}</span></li>
       <li className="sp-id-van">
         <svg viewBox="0 0 320 150" aria-hidden="true"><path d="M18 108V42a14 14 0 0 1 14-14h170c9 0 16 3 22 10l34 38 34 8c10 2 16 10 16 20v4a10 10 0 0 1-10 10H28a10 10 0 0 1-10-10Z" fill="#fff" stroke="#d9cdf3" strokeWidth="2" /><path d="M206 42h-8v34h46l-26-30c-3-3-7-4-12-4Z" fill="#dcd3f2" /><path d="M18 96h290v12a10 10 0 0 1-10 10H28a10 10 0 0 1-10-10Z" fill="#6d35dd" /><circle cx="76" cy="118" r="22" fill="#0e1136" /><circle cx="76" cy="118" r="9" fill="#fff" /><circle cx="250" cy="118" r="22" fill="#0e1136" /><circle cx="250" cy="118" r="9" fill="#fff" /></svg>
         <i aria-hidden="true"><BrandStar size={40} /><BrandWordmark height={11} /></i>
@@ -154,16 +154,16 @@ function Identity({ L }: { L: Say }) {
 function Search({ L }: { L: Say }) {
   const notes = [
     L("اسم واضح مع الخدمة والمدينة", "Klarer Name mit Leistung und Stadt", "A clear name with service and city"),
-    L("ساعات الدوام والعنوان مظبوطين", "Richtige Öffnungszeiten und Adresse", "Correct opening hours and address"),
-    L("وصف بيجاوب على سؤال الزبون", "Beschreibung, die die Frage beantwortet", "A description that answers the question"),
+    L("ساعات العمل والعنوان صحيحة", "Richtige Öffnungszeiten und Adresse", "Correct opening hours and address"),
+    L("وصف يجيب عن سؤال العميل", "Beschreibung, die die Frage beantwortet", "A description that answers the question"),
     L("صور حقيقية وروابط مباشرة", "Echte Fotos und direkte Links", "Real photos and direct links"),
   ];
   return (
     <div className="sp-search">
       <div className="sp-serp" aria-hidden="true">
-        <span className="sp-serp-q">{L("مصلّح بسكليتات ببرلين", "Fahrradwerkstatt Berlin", "bike repair Berlin")}</span>
-        <div><b><em>1</em>{L("ورشة مثال، تصليح بسكليتات", "Beispiel-Werkstatt, Fahrradreparatur", "Example Workshop, bike repair")}</b><small><em>2</em>{L("فاتح لـ 18:00، شارع المثال 1", "Geöffnet bis 18:00, Musterstraße 1", "Open until 18:00, Musterstrasse 1")}</small>
-          <p><em>3</em>{L("تصليح بنفس اليوم لأغلب الأعطال. بتجيب البسكليت، منقلّك السعر قبل ما نبلّش.", "Viele Reparaturen am selben Tag. Sie erfahren den Preis, bevor wir anfangen.", "Most repairs on the same day. You hear the price before we start.")}</p>
+        <span className="sp-serp-q">{L("تصليح دراجات في برلين", "Fahrradwerkstatt Berlin", "bike repair Berlin")}</span>
+        <div><b><em>1</em>{L("ورشة مثال، تصليح دراجات", "Beispiel-Werkstatt, Fahrradreparatur", "Example Workshop, bike repair")}</b><small><em>2</em>{L("مفتوح حتى 18:00، شارع المثال 1", "Geöffnet bis 18:00, Musterstraße 1", "Open until 18:00, Musterstrasse 1")}</small>
+          <p><em>3</em>{L("تصليح في اليوم نفسه لأغلب الأعطال. تُحضر الدراجة، ونخبرك بالسعر قبل أن نبدأ.", "Viele Reparaturen am selben Tag. Du erfährst den Preis, bevor wir anfangen.", "Most repairs on the same day. You hear the price before we start.")}</p>
           <span className="sp-serp-links"><em>4</em><i>{L("اتصال", "Anrufen", "Call")}</i><i>{L("الطريق", "Route", "Directions")}</i><i>{L("موعد", "Termin", "Book")}</i></span></div>
       </div>
       <ol className="sp-numbered">{notes.map((n) => <li key={n}>{n}</li>)}</ol>
@@ -173,10 +173,10 @@ function Search({ L }: { L: Say }) {
 
 function Month({ L }: { L: Say }) {
   const weeks: [string, string, string][] = [
-    [L("الأسبوع 1", "Woche 1", "Week 1"), L("تصوير", "Dreh", "Shoot"), L("منتفق عالأفكار ومنصوّر", "Ideen abstimmen und drehen", "Agree on ideas and film")],
-    [L("الأسبوع 2", "Woche 2", "Week 2"), L("مونتاج", "Schnitt", "Editing"), L("منمنتج وبتشوفهم قبل النشر", "Schneiden, Sie sehen alles vorab", "We edit, you see everything first")],
-    [L("الأسبوع 3", "Woche 3", "Week 3"), L("نشر", "Veröffentlichen", "Publishing"), L("منجدول ومننشر", "Planen und posten", "Schedule and post")],
-    [L("الأسبوع 4", "Woche 4", "Week 4"), L("متابعة", "Auswerten", "Review"), L("نظرة عالشهر وخطة الجاي", "Rückblick und Plan für den nächsten Monat", "A look back and a plan for next month")],
+    [L("الأسبوع 1", "Woche 1", "Week 1"), L("تصوير", "Dreh", "Shoot"), L("نتفق على الأفكار ونصوّر", "Ideen abstimmen und drehen", "Agree on ideas and film")],
+    [L("الأسبوع 2", "Woche 2", "Week 2"), L("مونتاج", "Schnitt", "Editing"), L("ننجز المونتاج وتشاهد كل شيء قبل النشر", "Schneiden, du siehst alles vorab", "We edit, you see everything first")],
+    [L("الأسبوع 3", "Woche 3", "Week 3"), L("نشر", "Veröffentlichen", "Publishing"), L("نجدول وننشر", "Planen und posten", "Schedule and post")],
+    [L("الأسبوع 4", "Woche 4", "Week 4"), L("متابعة", "Auswerten", "Review"), L("نظرة على الشهر وخطة للشهر القادم", "Rückblick und Plan für den nächsten Monat", "A look back and a plan for next month")],
   ];
   return <ol className="sp-month-plan">{weeks.map(([w, title, text], i) => <li key={w} data-n={i}><small>{w}</small><b>{title}</b><p>{text}</p></li>)}</ol>;
 }

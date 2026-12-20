@@ -11,6 +11,7 @@ import { site, whatsappHref } from "@/lib/site";
 import { attributionFromParams } from "@/lib/attribution";
 import { adConversion, consentFields } from "@/components/service/consent";
 import { track } from "@/lib/track";
+import { confirmedReference, newSubmissionId, submissionFor, type Pending } from "@/lib/contact-submission";
 
 /**
  * Kurzer Anfrage-Dialog statt großem Standardformular.
@@ -24,8 +25,11 @@ import { track } from "@/lib/track";
  * <fieldset>/<legend>, native Validierung, sichtbarer Fokus. Die einzige
  * Bewegung ist ein kurzer Schritt-Übergang, der bei "reduce motion" entfällt.
  *
- * Versand: der "Anfrage senden"-Pfad POSTet serverseitig an /api/contact
- * (Microsoft Graph, siehe dort) — kein mailto/E-Mail-Client. Der WhatsApp-
+ * Versand: der "Anfrage senden"-Pfad POSTet serverseitig an /api/contact,
+ * das die Anfrage im Hub speichert. "Gesendet" steht erst da, wenn sie dort
+ * liegt; dann ersetzt die Bestätigung das Formular. Bei einem Fehler bleiben
+ * alle Eingaben stehen, und derselbe Versuch behält seine Id, damit ein
+ * erneutes Senden nichts doppelt anlegt. Kein mailto/E-Mail-Client. Der WhatsApp-
  * Pfad bleibt unverändert ein direkter wa.me-Link mit vorausgefüllter
  * Nachricht, das ist bewusst so gewollt (eigene, separate Kontaktoption).
  */
@@ -142,8 +146,10 @@ function Flow({ locale = "de" }: { locale?: Locale }) {
   const [timing, setTiming] = useState("");
   // Gesteuerte Felder: ein Schritt zurück darf Getipptes nie verwerfen.
   const [fields, setFields] = useState<Fields>(EMPTY);
-  const [sent, setSent] = useState<null | "whatsapp" | "success" | "error">(null);
+  const [sent, setSent] = useState<null | "whatsapp" | "success" | "error" | "unconfirmed">(null);
   const [submitting, setSubmitting] = useState(false);
+  // Eine Id je gemeinter Nachricht: gleicher Inhalt noch einmal = dieselbe Id, geänderter Inhalt = neue.
+  const pending = useRef<Pending>(null);
   // Der Fokus wandert auf die Überschrift des neuen Schritts, sobald diese
   // wirklich im DOM steht. Callback-Ref statt Effect, weil AnimatePresence
   // (mode="wait") erst nach der Exit-Animation montiert. Beim ersten Rendern
@@ -200,8 +206,10 @@ function Flow({ locale = "de" }: { locale?: Locale }) {
 
   const submitForm = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (submitting || sent === "success") return;
+    if (submitting) return;
     setSubmitting(true);
+    const submission = submissionFor(pending.current, JSON.stringify([locale, topic?.id ?? "", timing, fields.message, fields.name, fields.email, fields.company, fields.phone]), newSubmissionId);
+    pending.current = submission;
     try {
       const res = await fetch("/api/contact", {
         method: "POST",
@@ -216,21 +224,41 @@ function Flow({ locale = "de" }: { locale?: Locale }) {
           company: fields.company,
           phone: fields.phone,
           hp: fields.hp,
+          submissionId: submission.id,
           sourcePage: window.location.pathname,
           ...consentFields(),
           attribution: attributionFromParams(new URLSearchParams(window.location.search)),
         }),
       });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; conversion?: { kind: string; id: string } | null } | null;
-      const ok = Boolean(res.ok && data?.ok);
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; reference?: string; conversion?: { kind: string; id: string } | null } | null;
+      // Gesendet heißt: gespeichert, mit Referenz. Eine Antwort ohne Referenz ist kein Erfolg.
+      const ok = confirmedReference(res.status, data) !== null;
+      // Der Hub kennt diese Id schon mit einer anderen Nachricht: der nächste Versuch bekommt eine neue.
+      if (res.status === 409) pending.current = null;
       if (ok) adConversion(data?.conversion);
       if (ok) track("consultation_submitted", { topic: topic?.id ?? "" });
-      setSent(ok ? "success" : "error");
+      if (ok) {
+        // Gespeichert: die nächste Nachricht ist eine neue. Die Bestätigung bekommt den Fokus.
+        pending.current = null;
+        focusPending.current = true;
+      }
+      // Ohne Beleg weder "gesendet" noch "nicht gespeichert": derselbe Versuch noch einmal ist gefahrlos (gleiche Id).
+      const unknown = res.status >= 500 ? data?.error !== "not_saved" : res.ok;
+      setSent(ok ? "success" : unknown ? "unconfirmed" : "error");
     } catch {
-      setSent("error");
+      // Keine Antwort: ob die Anfrage ankam, weiß hier niemand.
+      setSent("unconfirmed");
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const startOver = () => {
+    setFields(EMPTY);
+    setTiming("");
+    setTopic(null);
+    setSent(null);
+    go(0);
   };
 
   const submitWhatsapp = () => {
@@ -253,6 +281,26 @@ function Flow({ locale = "de" }: { locale?: Locale }) {
         center: { opacity: 1, x: 0 },
         exit: { opacity: 0, x: isAr ? 16 : -16 },
       };
+
+  // Gespeichert: die Bestätigung ersetzt das Formular. Ein gesperrter Knopf über einer
+  // kleinen Zeile sah aus, als wäre nichts passiert.
+  if (sent === "success") {
+    return (
+      <div role="status" className="border-l-2 rtl:border-l-0 rtl:border-r-2 pl-5 rtl:pl-0 rtl:pr-5 border-mint">
+        <h2 ref={headingRef} tabIndex={-1} className="font-heading text-2xl font-black tracking-tight focus:outline-none md:text-3xl">
+          {isAr ? "وصلنا طلبك." : "Deine Anfrage ist bei uns."}
+        </h2>
+        <p className="mt-3 text-base leading-relaxed text-ink-3">
+          {isAr
+            ? "شكرًا لك. حفظنا رسالتك وسنرد عليك خلال يوم عمل واحد."
+            : "Danke dir. Wir haben deine Nachricht gespeichert und melden uns innerhalb eines Werktags."}
+        </p>
+        <button type="button" onClick={startOver} className="mt-6 text-sm font-bold text-ink-2 underline underline-offset-4 transition-colors hover:text-ink">
+          {isAr ? "إرسال طلب آخر" : "Weitere Anfrage senden"}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -504,7 +552,7 @@ function Flow({ locale = "de" }: { locale?: Locale }) {
                   </div>
                   <div>
                     <label htmlFor="phone" className="mb-2 block text-sm font-medium">
-                      {isAr ? "الهاتف" : "Telefon"} <span className="text-ink-3">{isAr ? "(اختياري)" : "(optional)"}</span>
+                      {isAr ? "رقم الهاتف" : "Telefon"} <span className="text-ink-3">{isAr ? "(اختياري)" : "(optional)"}</span>
                     </label>
                     <input
                       id="phone"
@@ -544,7 +592,7 @@ function Flow({ locale = "de" }: { locale?: Locale }) {
                 <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
                   <button
                     type="submit"
-                    disabled={submitting || sent === "success"}
+                    disabled={submitting}
                     className="group inline-flex items-center justify-center gap-2.5 rounded bg-[#1B103F] px-7 py-3.5 font-heading text-sm font-bold tracking-wide text-white shadow-[0_8px_24px_rgba(27,16,63,0.18)] transition-colors hover:bg-[#2A1760] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[#1B103F]"
                   >
                     {submitting
@@ -588,25 +636,16 @@ function Flow({ locale = "de" }: { locale?: Locale }) {
                   </p>
                 )}
 
-                {sent === "success" && (
-                  <p role="status" className="mt-6 border-l-2 rtl:border-l-0 rtl:border-r-2 pl-4 rtl:pl-0 rtl:pr-4 border-mint text-sm leading-relaxed">
-                    <span className="block font-heading font-bold text-ink">
-                      {isAr ? "تم إرسال طلبك بنجاح." : "Deine Anfrage wurde erfolgreich gesendet."}
-                    </span>
-                    <span className="mt-1 block text-ink-3">
-                      {isAr
-                        ? "شكرًا لتواصلك معنا. استلمنا طلبك وسنعود إليك في أقرب وقت ممكن."
-                        : "Vielen Dank für deine Anfrage. Wir haben deine Nachricht erhalten und melden uns so schnell wie möglich."}
-                    </span>
-                  </p>
-                )}
-
-                {sent === "error" && (
-                  <p role="status" className="mt-6 border-l-2 rtl:border-l-0 rtl:border-r-2 pl-4 rtl:pl-0 rtl:pr-4 border-red-400 text-sm leading-relaxed text-ink-3">
-                    {isAr
-                      ? "تعذر إرسال الطلب. يرجى المحاولة مرة أخرى."
-                      : "Die Anfrage konnte nicht gesendet werden. Bitte versuche es erneut."}{" "}
-                    {isAr ? "أو تواصل معنا مباشرة عبر " : "Oder erreichst du uns direkt unter "}
+                {(sent === "error" || sent === "unconfirmed") && (
+                  <p role="alert" className="mt-6 border-l-2 rtl:border-l-0 rtl:border-r-2 pl-4 rtl:pl-0 rtl:pr-4 border-red-400 text-sm leading-relaxed text-ink-3">
+                    {sent === "unconfirmed"
+                      ? isAr
+                        ? "لم يصلنا تأكيد بأن طلبك حُفظ. بياناتك ما زالت هنا، اضغط على «إرسال الطلب» مرة أخرى، ولن يُسجَّل طلبك مرتين."
+                        : "Wir haben keine Bestätigung bekommen, dass deine Anfrage gespeichert ist. Deine Angaben stehen noch hier: Tippe noch einmal auf „Anfrage senden“, sie wird dabei nicht doppelt angelegt."
+                      : isAr
+                        ? "لم نتمكن من حفظ طلبك، لذلك لم يُرسل بعد. بياناتك ما زالت هنا، اضغط على «إرسال الطلب» مرة أخرى."
+                        : "Wir konnten deine Anfrage nicht speichern, sie ist noch nicht gesendet. Deine Angaben stehen noch hier: Tippe noch einmal auf „Anfrage senden“."}{" "}
+                    {isAr ? "أو تواصل معنا مباشرة عبر " : "Oder du erreichst uns direkt unter "}
                     <a href={`mailto:${site.email}`} className="text-ink underline underline-offset-2" dir="ltr">
                       {site.email}
                     </a>

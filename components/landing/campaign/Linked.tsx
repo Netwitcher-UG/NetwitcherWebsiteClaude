@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { spPath, stillOpen } from "@/lib/service-path";
 import type { CampaignData, Offer, Place } from "@/lib/service-pages";
-import { dateLong, dayNumeric, duration, isCalendar, offerFacts, pieces, price, spText, type T } from "@/lib/service-text";
+import { dateLong, dayNumeric, duration, isCalendar, offerFacts, pieces, price, revisionsLine, spText, type T } from "@/lib/service-text";
 import { PriceDisplay } from "@/components/service/price";
 import { Languages } from "@/components/site/Languages";
 import { Countdown } from "@/components/landing/campaign/Countdown";
@@ -97,12 +97,14 @@ export function StickyPrice() {
 export function PromotionBand({ serverNow }: { serverNow: number }) {
   const { offer, locale, t } = useLinked();
   const p = offer?.sale ? offer.promotion : null;
-  const until = p?.confirmBy ?? p?.endsAt;
+  // Paid online: the offer runs to its end and the payment decides. A request: our confirmation date decides.
+  const until = offer?.payNow ? p?.endsAt : (p?.confirmBy ?? p?.endsAt);
+  const byUs = Boolean(p?.confirmBy) && !offer?.payNow;
   if (!p?.title || !until) return null;
   return (
     <section aria-label={p.title} data-testid="promotion-band" className="bg-[var(--lp-mark)] text-[var(--lp-mark-text)]">
       <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
-        <p className="text-[0.95rem] leading-snug"><b className="font-heading">{p.title}</b> <span className="block sm:inline">{t(p.confirmBy ? "promoBy" : "campaignUntil", { date: dayNumeric(until) })}</span></p>
+        <p className="text-[0.95rem] leading-snug"><b className="font-heading">{p.title}</b> <span className="block sm:inline">{t(byUs ? "promoBy" : "campaignUntil", { date: dayNumeric(until) })}</span></p>
         {p.countdown && <Countdown endsAt={until} serverNow={serverNow} locale={locale} compact />}
       </div>
     </section>
@@ -132,22 +134,24 @@ export function LinkedPanel({ name, cta, testId, whatsapp }: { name: string; cta
   const { data, locale, t, offer, shown } = useLinked();
   if (!offer) return <Ended whatsapp={whatsapp} cta={cta} />;
   return (
-    <div className="grid gap-4 lg:gap-5" data-testid={name}>
+    <div className="grid gap-3 lg:gap-5" data-testid={name}>
       {data.ended && <p className="rounded-[var(--lp-radius-card)] bg-[var(--lp-mute)] px-4 py-3" role="status">{t("campaignEnded", { label: data.ended.label })}</p>}
       <PlaceChoice name={`${name}-place`} />
       <div aria-live="polite">
-        <div key={offer.alias} className="nw-swap grid gap-3">
+        <div key={offer.alias} className="nw-swap grid gap-2">
           <div>
             <p className="font-heading text-[1.3rem] font-bold leading-snug">{offer.name}</p>
-            <p className="mt-0.5 leading-relaxed text-ink-2">{facts(offer, locale)}</p>
+            <p className="mt-0.5 leading-relaxed text-ink-2">{facts(offer, locale)}{offer.area === "BERLIN" && <> · <b>{t("berlinOnly")}</b></>}</p>
           </div>
-          <PriceDisplay o={offer} t={t} locale={locale} note from={shown.filter((o) => o.pricing).length > 1 && offer.alias === cheapest(shown)?.alias} />
+          {/* The button's own line says how payment and confirmation work, so the first screen keeps the button in view. */}
+          <PriceDisplay o={offer} t={t} locale={locale} note={!offer.payNow} />
           {until(offer, t, locale) && <p className="text-sm">{until(offer, t, locale)}</p>}
         </div>
       </div>
       <div>
         <LinkedCta where={name} className={cta} testId={testId} />
-        <p className="mt-2.5 text-[0.95rem] leading-snug text-ink-2">{t(`${ctaKey(offer)}Next`)}</p>
+        <p className="mt-2.5 text-[0.95rem] leading-snug text-ink-2">{offer.payNow && offer.sale ? t("payBy", { date: dayNumeric(offer.promotion?.endsAt ?? offer.sale.endsAt) }) : t(`${ctaKey(offer)}Next`)}</p>
+        {revisionsLine(offer, locale) && <p className="mt-1.5 text-[0.95rem] leading-snug text-ink-2">{revisionsLine(offer, locale)}</p>}
       </div>
       <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-self-start text-[0.95rem] font-bold underline underline-offset-4">{t("whatsapp")}</a>
     </div>

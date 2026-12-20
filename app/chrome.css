@@ -172,3 +172,12 @@ html[data-consent-open] :is([data-sticky-cta], [data-testid="sticky-cta"], .sp-s
 /* The homepage's light, quieter: three soft glows behind the first screen of service, booking and campaign pages. */
 body.sp, .nw-campaign { position: relative; isolation: isolate; }
 body.sp::before, .nw-campaign::before { content: ""; position: absolute; inset: 0 0 auto; z-index: -1; height: min(780px, 100%); pointer-events: none; background: radial-gradient(48% 62% at 6% 0%, color-mix(in srgb, var(--lp-accent, var(--nw-violet)) 15%, transparent), transparent 70%), radial-gradient(40% 54% at 97% 4%, color-mix(in srgb, var(--nw-pink) 11%, transparent), transparent 72%), radial-gradient(44% 50% at 60% 34%, color-mix(in srgb, var(--nw-sky) 8%, transparent), transparent 72%); }
+/* Total first: what is saved and the net amount share one row, so a phone's first screen keeps the button. */
+.nw-price[data-lead="gross"] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.nw-price[data-lead="gross"] :is(.nw-price-main, .nw-price-note) { flex-basis: 100%; }
+.nw-price-main { min-width: 0; max-width: 100%; }
+.nw-price-was { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; }
+.nw-price-was s { white-space: nowrap; }
+/* The first phone screen of a campaign keeps its button in view. */
+.nw-campaign .nw-price[data-lead="gross"] { gap: 2px 12px; }
+.nw-price .nw-price-was small { font-size: 13px; }

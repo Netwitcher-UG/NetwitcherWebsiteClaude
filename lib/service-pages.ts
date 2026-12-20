@@ -16,7 +16,7 @@ export type Offer = {
   priceMode: "FIXED" | "FROM" | "QUOTE"; monthly: boolean; paymentMode: string; pricing: Pricing | null; sale: { endsAt: string; regular: Pricing } | null; savingPercent: number | null;
   credits: Record<string, number> | null; revisions: number | null; deliveryDays: number | null; minTermMonths: number | null; cancelNoticeDays: number | null; needsReview: boolean; highlighted: boolean;
   /** Where this offer takes place. The Hub checks it again when somebody books. */
-  location: Place | null; scope: string | null; bookable: boolean; payNow: boolean; campaign: { label: string; endsAt: string | null } | null;
+  location: Place | null; /** On-site offers limited to an area; the Hub checks the address. Missing from an older Hub. */ area?: "BERLIN" | null; scope: string | null; bookable: boolean; payNow: boolean; /** Which price leads; missing from an older Hub. */ lead?: "gross" | "net"; campaign: { label: string; endsAt: string | null } | null;
   /** The running promotion, written in the Hub. Missing while a Hub without promotion fields answers. */
   promotion?: Promotion | null;
 };

@@ -39,7 +39,35 @@ async function relayOffer(slug: string, r: Response | null): Promise<Response> {
 
 function customer(v: unknown) {
   const c = (v ?? {}) as Record<string, unknown>;
-  return { name: str(c.name, 160) ?? "", email: str(c.email, 200) ?? "", phone: str(c.phone, 40), company: str(c.company, 160), website: str(c.website, 200), address: str(c.address, 300), note: str(c.note, 1000), customerType: c.customerType === "CONSUMER" ? "CONSUMER" : "BUSINESS" };
+  return { name: str(c.name, 160) ?? "", email: str(c.email, 200) ?? "", phone: str(c.phone, 40), company: str(c.company, 160), website: str(c.website, 200), address: str(c.address, 300), note: str(c.note, 1000), customerType: c.customerType === "CONSUMER" ? "CONSUMER" : "BUSINESS", ...shoot(c.shoot), ...billing(c.billing), ...(c.addressFallback === "request" ? { addressFallback: "request" } : {}) };
+}
+
+/** The shoot address field by field; the Hub decides whether it lies inside the offer's area. */
+function shoot(v: unknown) {
+  const a = (v ?? {}) as Record<string, unknown>;
+  const street = str(a.street, 120), houseNumber = str(a.houseNumber, 20), zip = str(a.zip, 5), city = str(a.city, 80);
+  return street && houseNumber && zip && /^\d{5}$/.test(zip) && city ? { shoot: { street, houseNumber, zip, city } } : {};
+}
+
+/**
+ * Where the invoice goes, for offers paid right away. Passed on as the customer gave it: no country is
+ * written here, and "same as the shoot address" is the tick alone. Whether an offer needs a billing
+ * address at all, and whether it is complete and valid, is the Hub's decision.
+ */
+function billing(v: unknown) {
+  if (!v || typeof v !== "object") return {};
+  const a = v as Record<string, unknown>;
+  const company = str(a.company, 160);
+  if (a.sameAsShoot === true) return { billing: { ...(company ? { company } : {}), sameAsShoot: true } };
+  return { billing: { ...(company ? { company } : {}), street: str(a.street, 160), houseNumber: str(a.houseNumber, 20), zip: str(a.zip, 12), city: str(a.city, 80), country: str(a.country, 60) } };
+}
+/** Billing data that was sent but cannot be used: the form shows these fields again instead of sending a booking without them. */
+function billingGaps(v: unknown): string[] {
+  const a = ((v ?? {}) as Record<string, unknown>).billing;
+  if (!a || typeof a !== "object") return [];
+  const f = a as Record<string, unknown>;
+  if (f.sameAsShoot === true) return [];
+  return [!str(f.street, 160) && "street", !str(f.houseNumber, 20) && "houseNumber", !str(f.zip, 12) && "zip", !str(f.city, 80) && "city", !str(f.country, 60) && "country"].filter((x): x is string => Boolean(x)).map((x) => `customer.billing.${x}`);
 }
 
 type Ctx = { params: Promise<{ path: string[] }> };
@@ -103,6 +131,8 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   if ((kind === "book" || kind === "order" || kind === "callback") && SLUG.test(id ?? "")) {
     if (rateLimited(`sp-${kind}:${ip}`, 10, 600_000)) return tooMany();
     if (b.legal !== true && kind !== "callback") return bad(["legal"]);
+    const gaps = kind === "callback" ? [] : billingGaps(b.customer);
+    if (gaps.length) return bad(gaps);
     if (kind === "book") return relayOffer(id, await spHub(`service-pages/${id}/book`, { method: "POST", ip, ua, json: { ...common, package: b.package, start: b.start, extras, customer: customer(b.customer), idempotencyKey: str(b.idempotencyKey, 64), expectedLocation: b.location === "STUDIO" || b.location === "CUSTOMER_SITE" || b.location === "ONLINE" ? b.location : undefined, meetingType: b.meetingType === "PHONE" || b.meetingType === "MEET" ? b.meetingType : undefined, expectedGross } }));
     if (kind === "order") return relayOffer(id, await spHub(`service-pages/${id}/order`, { method: "POST", ip, ua, json: { ...common, package: b.package, extras, customer: customer(b.customer), idempotencyKey: b.idempotencyKey, scope: b.scope, expectedGross } }));
     return relay(await spHub(`service-pages/${id}/callback`, { method: "POST", ip, ua, json: { ...common, package: b.package, customer: customer(b.customer) } }));

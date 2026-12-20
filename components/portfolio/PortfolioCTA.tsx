@@ -69,7 +69,7 @@ export function PortfolioCTA({ service, locale = "de" }: { service?: string; loc
             rel="noopener noreferrer"
             className="mt-7 inline-block text-sm text-ink-3 underline-offset-4 transition-colors hover:text-ink hover:underline"
           >
-            {locale === "ar" ? "أو راسلنا مباشرة عبر واتساب" : "Oder direkt per WhatsApp schreiben"}
+            {locale === "ar" ? "أو راسلنا مباشرة على واتساب" : "Oder direkt per WhatsApp schreiben"}
           </a>
         </Reveal>
       </div>

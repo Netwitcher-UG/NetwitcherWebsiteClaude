@@ -1,23 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
 import { INQUIRY_TOPICS, INQUIRY_TIMINGS } from "@/lib/inquiry-options";
 import { sendGraphMail, getGraphToken, verifyMailboxExists } from "@/lib/graph-mailer";
-import { internalInquiryEmailHtml, customerConfirmationEmailHtml } from "@/lib/inquiry-email";
+import { internalInquiryEmailHtml } from "@/lib/inquiry-email";
 import { logContact, logContactError } from "@/lib/contact-logger";
 import { hubBookingCall, hubConfigured } from "@/lib/hub";
 import { adConsent } from "@/lib/ad-consent";
 import { sanitizeAttribution } from "@/lib/attribution";
+import { createHash } from "node:crypto";
+import { SUBMISSION_ID, createContactDesk, type Reason } from "@/lib/contact-submission";
 
 /**
  * Kontaktformular-Endpunkt: nimmt die Angaben des 3-Schritte-Formulars
  * (components/contact/InquiryFlow.tsx) entgegen, validiert sie serverseitig
- * erneut und verschickt die Anfrage über Microsoft Graph (Client-Credentials-
- * Flow) von noreply@netwitcher.com an info@netwitcher.com, mit Reply-To auf
- * die E-Mail des Kunden. Danach – best effort, ohne die Antwort zu
- * beeinflussen – eine kurze Eingangsbestätigung an den Kunden.
+ * erneut und speichert die Anfrage im Hub. Erfolg gibt es nur mit der
+ * Referenz, mit der der Hub die gespeicherte Nachricht bestätigt.
  *
- * Node-Runtime (nicht Edge): läuft hinter Plesk als normaler Next-Server,
- * und der In-Memory-Zustand für Rate-Limit/Duplikat-Schutz unten setzt einen
- * einzelnen, langlebigen Prozess voraus.
+ * Wer benachrichtigt wen: der Hub das Team und den Kunden, einmal je
+ * Nachricht. Diese Seite schreibt dem Team nur selbst, wenn
+ * - kein Hub eingerichtet ist oder der Hub die Nachricht ablehnt (belegt:
+ *   nicht gespeichert), oder
+ * - der Hub auch nach den Nachfragen im Hintergrund nichts bestätigt hat
+ *   (unbelegt: die Mail sagt genau das), oder
+ * - der Hub gespeichert hat, aber keine Team-Adresse kennt.
+ * Jeweils einmal je `submissionId`, nie je Versuch. Bleibt eine Antwort aus,
+ * wird nachgefragt und dieselbe Anfrage mit derselben Id wiederholt; der Hub
+ * legt sie damit nur einmal an.
+ *
+ * Node-Runtime (nicht Edge): läuft hinter Plesk als normaler Next-Server.
+ * Rate-Limit, offene Nachfragen und "Team schon informiert" liegen im
+ * Speicher dieses einen, langlebigen Prozesses. Ein Neustart vergisst sie:
+ * eine dann noch unbestätigte Anfrage wird nicht weiter nachgefragt (der
+ * Besucher hat den Fehler gesehen und seine Angaben behalten).
  */
 export const runtime = "nodejs";
 
@@ -51,21 +64,21 @@ function isRateLimited(ip: string): boolean {
   return false;
 }
 
-const DEDUPE_WINDOW_MS = 2 * 60 * 1000;
-const dedupeStore = new Map<string, number>();
+const desk = createContactDesk({
+  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  later: (job, ms) => {
+    setTimeout(job, ms).unref?.();
+  },
+  log: logContactError,
+});
 
-function isDuplicate(key: string): boolean {
-  const last = dedupeStore.get(key);
-  return typeof last === "number" && Date.now() - last < DEDUPE_WINDOW_MS;
-}
-
-function markSubmitted(key: string) {
-  dedupeStore.set(key, Date.now());
-  if (dedupeStore.size > 500) {
-    const cutoff = Date.now() - DEDUPE_WINDOW_MS;
-    for (const [k, t] of dedupeStore) if (t < cutoff) dedupeStore.delete(k);
-  }
-}
+/** Betreff-Marke und Hinweis der Team-Mail von dieser Seite. Nur was belegt ist. */
+const TEAM_NOTE: Record<Reason, { tag: string; text: string }> = {
+  not_configured: { tag: "Nicht im Hub gespeichert", text: "Auf der Website ist kein Hub eingerichtet. Diese Anfrage steht nur in dieser E-Mail." },
+  refused: { tag: "Nicht im Hub gespeichert", text: "Der Hub hat diese Anfrage abgelehnt. Sie steht nur in dieser E-Mail." },
+  unconfirmed: { tag: "Hub-Speicherung unbestätigt", text: "Der Hub hat die Speicherung dieser Anfrage nicht bestätigt. Sie kann dort trotzdem angekommen sein: bitte im Hub nachsehen, bevor du sie anlegst. Der Besucher hat eine Fehlermeldung gesehen und keine Eingangsbestätigung bekommen." },
+  no_team_mail: { tag: "Im Hub gespeichert", text: "Die Anfrage ist im Hub gespeichert, dort ist aber keine Team-E-Mail für Anfragen eingetragen. Deshalb kommt diese Mail von der Website." },
+};
 
 function getClientIp(request: NextRequest): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -88,6 +101,7 @@ type ContactBody = {
   phone?: unknown;
   sourcePage?: unknown;
   attribution?: unknown;
+  submissionId?: unknown;
   hp?: unknown; // Honeypot — muss leer bleiben
 };
 
@@ -147,15 +161,16 @@ export async function POST(request: NextRequest) {
     const message = (body.message as string).trim();
     const topicId = body.topicId as string;
 
+    // Eine Id je gemeinter Nachricht. Eine alte, noch offene Seite schickt keine: dann gilt derselbe Inhalt
+    // desselben Besuchers am selben Tag als dieselbe Nachricht. Der Hub bekommt immer eine Id – nur so
+    // übernimmt er die Benachrichtigungen (siehe lib/contact-submission.ts).
     const dedupeKey = [ip, email, topicId, message].join("|");
-    if (isDuplicate(dedupeKey)) {
-      return NextResponse.json({ ok: true });
-    }
+    const submissionId =
+      typeof body.submissionId === "string" && SUBMISSION_ID.test(body.submissionId)
+        ? body.submissionId
+        : createHash("sha256").update(`${dedupeKey}|${new Date().toISOString().slice(0, 10)}`).digest("hex").slice(0, 32);
 
     const recipient = process.env.CONTACT_RECIPIENT_EMAIL;
-    if (!recipient) {
-      throw new Error("CONTACT_RECIPIENT_EMAIL is not configured");
-    }
 
     const topic = INQUIRY_TOPICS[locale].find((t) => t.id === topicId)!;
     const timing = INQUIRY_TIMINGS[locale].find((t) => t.id === body.timingId);
@@ -183,65 +198,35 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const subject = locale === "ar" ? `طلب جديد: ${topic.label}` : `Neue Anfrage: ${topic.label}`;
-    const html = internalInquiryEmailHtml({
-      locale,
-      serviceLabel: topic.label,
-      timingLabel,
-      message,
-      name,
-      company,
-      email,
-      phone,
-      preferredContact,
+    // Erst speichern, dann "gesendet" sagen. Team und Kunde benachrichtigt der Hub (eigene Versandaufträge,
+    // zusammen mit der Nachricht gespeichert). Von hier geht keine Kundenmail mehr und eine Team-Mail nur in
+    // den Fällen aus `Reason`, einmal je Anfrage und mit einem Betreff, der nur sagt, was belegt ist.
+    const sourcePage = typeof body.sourcePage === "string" && body.sourcePage.startsWith("/") ? body.sourcePage.slice(0, 300) : undefined;
+    const hubBody = { name, email, company: company || undefined, phone: phone || undefined, topic: topic.label, timing: timing?.label, message, language: locale, sourcePage, submissionId, attribution: sanitizeAttribution(body.attribution), adConsent: adConsent(request, body as Record<string, unknown>) ?? undefined };
+    const result = await desk.submit({
+      id: submissionId,
+      hub: hubConfigured()
+        ? {
+            post: () => hubBookingCall("inquiries", { method: "POST", ip, body: hubBody }),
+            ask: () => hubBookingCall("inquiries", { method: "GET", ip, query: new URLSearchParams({ submissionId }) }),
+          }
+        : null,
+      tellTeam: recipient
+        ? async (reason: Reason, code?: string) => {
+            const label = locale === "ar" ? `طلب جديد: ${topic.label}` : `Neue Anfrage: ${topic.label}`;
+            const note = TEAM_NOTE[reason];
+            const html = internalInquiryEmailHtml({ locale, serviceLabel: topic.label, timingLabel, message, name, company, email, phone, preferredContact });
+            const block = `<p style="margin:0;padding:12px 16px;background:#fff4d6;color:#111;font-family:Arial,Helvetica,sans-serif;font-size:14px">${note.text} ${code ? `Referenz: ${code}. ` : ""}Übermittlung: ${submissionId}</p>`;
+            await sendGraphMail({ subject: `[${note.tag}${code ? ` · ${code}` : ""}] ${label}`, html: html.replace(/<body[^>]*>/i, (tag) => `${tag}${block}`), to: [{ address: recipient }], replyTo: [{ address: email, name }], logLabel: "internal" });
+          }
+        : null,
     });
-
-    await sendGraphMail({
-      subject,
-      html,
-      to: [{ address: recipient }],
-      replyTo: [{ address: email, name }],
-      logLabel: "internal",
-    });
-
-    // Nur bei Erfolg der internen Mail markieren -> ein fehlgeschlagener
-    // Versuch darf sofort erneut probiert werden, kein Duplikat-Block.
-    markSubmitted(dedupeKey);
-
-    // Lead im Hub-CRM: best effort. Die E-Mail ist bereits zugestellt; fällt der
-    // Hub aus, geht keine Anfrage verloren. Doppelte Anfragen führt der Hub zusammen.
-    let conversion: unknown = null;
-    if (hubConfigured()) {
-      const sourcePage = typeof body.sourcePage === "string" && body.sourcePage.startsWith("/") ? body.sourcePage.slice(0, 300) : undefined;
-      const res = await hubBookingCall("inquiries", {
-        method: "POST",
-        ip,
-        body: { name, email, company: company || undefined, phone: phone || undefined, topic: topic.label, timing: timing?.label, message, language: locale, sourcePage, attribution: sanitizeAttribution(body.attribution), adConsent: adConsent(request, body as Record<string, unknown>) ?? undefined },
-      });
-      // Measured only when the lead really exists; the e-mail alone has no id to count by.
-      if (res.ok) conversion = ((await res.json().catch(() => null)) as { conversion?: unknown } | null)?.conversion ?? null;
-      else logContactError(`[contact] hub lead not created: HTTP ${res.status}`);
+    if (!result.ok) {
+      const error = { conflict: "submission_conflict", limited: "rate_limited", not_stored: "not_saved", unconfirmed: "unconfirmed" }[result.state];
+      return NextResponse.json({ ok: false, error }, { status: result.state === "conflict" ? 409 : result.state === "limited" ? 429 : 503 });
     }
-
-    // Bestätigung an den Kunden: best effort. Ein Fehler hier darf die
-    // bereits erfolgreich zugestellte interne Anfrage nicht rückgängig machen.
-    try {
-      const confirmSubject =
-        locale === "ar" ? "استلمنا طلبك – Netwitcher" : "Wir haben deine Anfrage erhalten – Netwitcher";
-      const confirmHtml = customerConfirmationEmailHtml({ locale, name });
-      await sendGraphMail({
-        subject: confirmSubject,
-        html: confirmHtml,
-        to: [{ address: email, name }],
-        logLabel: "confirmation",
-      });
-    } catch (confirmError) {
-      logContactError(
-        `[contact] confirmation email failed: ${confirmError instanceof Error ? confirmError.message : "unknown error"}`
-      );
-    }
-
-    return NextResponse.json({ ok: true, conversion });
+    // `reference` ist der Beleg: ohne ihn zeigt das Formular keinen Erfolg.
+    return NextResponse.json({ ok: true, reference: result.code, conversion: result.conversion });
   } catch (error) {
     logContactError(`[contact] submission failed: ${error instanceof Error ? error.message : "unknown error"}`);
     return NextResponse.json({ ok: false, error: "send_failed" }, { status: 502 });

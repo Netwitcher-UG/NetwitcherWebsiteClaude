@@ -188,7 +188,7 @@ function Summary({ o, page, t, many }: { o: Offer; page: ServicePageData; t: T; 
   return (
     <div className="sp-summary">
       <div><p className="sp-summary-t">{o.name}</p><p className="sp-summary-s">{line(o, page.locale)}</p></div>
-      <PriceDisplay o={o} t={t} locale={page.locale} from={many} note />
+      <PriceDisplay o={o} t={t} locale={page.locale} note />
     </div>
   );
 }

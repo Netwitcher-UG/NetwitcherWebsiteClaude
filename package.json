@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "fetch-media": "node scripts/fetch-media.mjs",
-    "test": "node --test scripts/design.test.mjs"
+    "test": "node --test scripts/design.test.mjs scripts/contact.test.mjs scripts/booking.test.mjs"
   },
   "dependencies": {
     "framer-motion": "^12.4.7",

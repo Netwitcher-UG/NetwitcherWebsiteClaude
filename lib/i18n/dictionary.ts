@@ -283,14 +283,14 @@ export const ar: Dictionary = {
     privacyLink: "سياسة الخصوصية",
     termsLink: "الشروط والأحكام",
     contactHeading: "تواصل معنا",
-    whatsappLink: "راسلنا عبر واتساب",
+    whatsappLink: "راسلنا على واتساب",
     countryLabel: "برلين، ألمانيا",
     bookIntroCta: "احجز مكالمة تعارف",
     copyrightCity: "برلين",
   },
   whatsapp: {
-    ariaLabel: "راسلنا عبر واتساب",
-    tooltip: "راسلنا مباشرة عبر واتساب",
+    ariaLabel: "راسلنا على واتساب",
+    tooltip: "راسلنا مباشرة على واتساب",
     close: "إغلاق",
     hint: "سيفتح واتساب برسالة جاهزة — وأنت من يقرر إرسالها.",
     packagePrefix: "الباقة:",
@@ -366,7 +366,7 @@ export const ar: Dictionary = {
     defaultTitle: "ما الذي ترغب في إنتاجه تالياً؟",
     defaultText: "أخبرنا بإيجاز عمّا تحتاجه. سنخبرك بصراحة بما يستحق التنفيذ وما لا يستحق.",
     studioRequestLink: "طلب جلسة استوديو",
-    whatsappWrite: "راسلنا عبر واتساب",
+    whatsappWrite: "راسلنا على واتساب",
   },
 };
 

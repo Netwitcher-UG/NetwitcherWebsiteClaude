@@ -3,23 +3,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { spPath } from "@/lib/service-path";
 import type { Pricing, SpLocale } from "@/lib/service-pages";
-import { dateLong, dayLong, dayNumeric, price, rate, spText, timeOf, type TextKey } from "@/lib/service-text";
+import { failureOf, moneyOf } from "@/lib/booking-rules";
+import { dateLong, dateNumeric, dayLong, dayNumeric, momentOf, payWindowOf, price, rate, spText, timeOf, type T, type TextKey } from "@/lib/service-text";
 import { site, visitAddress, whatsappHref } from "@/lib/site";
 import { Field } from "./details";
 import { Icon } from "./icons";
 import { SlotPicker, type SlotAnswer } from "./slots";
 
 type Conversion = { kind: string; id: string; value: string | null; currency: string | null } | null;
-type Booking = { reference: string; status: string; startsAt: string; endsAt: string; locationType: string; meetingType: string | null; meetingUrl: string | null; service: string; package: string; paid: boolean; canChange: boolean; changeHours: number | null; payable: boolean; conversion: Conversion; price?: { net: string; gross: string; taxRatePercent: string; currency: string } | null; offer?: { confirmBy: string; late: boolean } | null };
+type Booking = { reference: string; status: string; startsAt: string; endsAt: string; locationType: string; meetingType: string | null; meetingUrl: string | null; service: string; package: string; paid: boolean; canChange: boolean; changeHours: number | null; payable: boolean; paymentStatus?: string; holdUntil?: string | null; /** Collected, refunded, kept and still due, each as the Hub states it (read by `moneyOf`). Nothing is computed from it here. */ payment?: unknown; /** Where the team comes to, for bookings at the customer's place. */ shootAddress?: string | null; invoice?: "issued" | "preparing" | null; revisions?: number | null; conversion: Conversion; price?: { net: string; gross: string; taxRatePercent: string; currency: string } | null; /** The offer price of this booking: `confirmBy` for a request, `payStartBy` and `payBy` for one that is paid online. Each may be missing. */ offer?: { confirmBy?: string | null; late?: boolean; payStartBy?: string | null; payBy?: string | null } | null };
 type Order = {
   reference: string; kind: "ORDER" | "SUBSCRIPTION" | "QUOTE"; status: string; fulfillment: string; isTest: boolean; slug: string; firstName: string; service: string; package: string; monthly: boolean; pricing: Pricing | null;
   quote: (Pricing & { note: string; validUntil: string }) | null; amountDue: string; currency: string; payable: boolean; intake: { id: string; label: string; long: boolean; required: boolean }[]; answers: Record<string, string>; intakeCompleted: boolean; allowFiles: boolean; files: { name: string; sizeBytes: number }[];
   subscription: { status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; credits: { unit: string; total: number; left: number }[] } | null; conversion: Conversion; shoot: { alias: string } | null;
 };
-type Answer = { ok: boolean; error?: string; url?: string; startsAt?: string; file?: unknown };
+type Answer = { ok: boolean; error?: string; retryable?: boolean; url?: string; startsAt?: string; file?: unknown };
 type Props = { token: string; locale: SpLocale };
 
-const ERR: Record<string, TextKey> = { slot_taken: "timeGone", price_changed: "ePrice", payments_unavailable: "ePayments", rate_limited: "eLimit", too_late: "tooLate", file_rejected: "fileBad" };
+/** The sentence for an answer of the Hub. A code this page does not know gets the safe "try again". */
+const errorText = (t: T, r: Answer, completeBy?: string | null) => {
+  const f = failureOf(r.error, { retryable: r.retryable, completeBy, now: Date.now() });
+  return t(f.text, f.text === "ePayStartClosedUntil" && completeBy ? momentOf(completeBy) : undefined);
+};
 
 async function post(path: string, body: unknown): Promise<Answer> {
   try {
@@ -33,6 +38,8 @@ async function post(path: string, body: unknown): Promise<Answer> {
 function useRecord<R extends { conversion: Conversion }>(kind: "booking" | "order", { token, locale }: Props, settled: (r: R) => boolean) {
   const [record, setRecord] = useState<R | "missing" | "failed" | null>(null);
   const [returned, setReturned] = useState(false);
+  /** This page was opened by the payment's return address. Stays true after the asking has stopped. */
+  const [back, setBack] = useState(false);
   const done = useRef(settled);
   done.current = settled;
   const load = useCallback(async () => {
@@ -52,6 +59,7 @@ function useRecord<R extends { conversion: Conversion }>(kind: "booking" | "orde
     let timer: ReturnType<typeof setTimeout> | undefined;
     const back = new URLSearchParams(location.search).has("paid");
     setReturned(back);
+    setBack(back);
     const run = async (n: number) => {
       const r = await load();
       if (stop) return;
@@ -65,7 +73,7 @@ function useRecord<R extends { conversion: Conversion }>(kind: "booking" | "orde
     void run(0);
     return () => { stop = true; clearTimeout(timer); };
   }, [load]);
-  return { record, returned, load };
+  return { record, returned, back, load };
 }
 
 function Frame({ kicker, title, text, good, received, children }: { kicker: string; title: string; text?: string; good?: boolean; /** Arrived, not yet confirmed: a quiet mark, never the green tick. */ received?: boolean; children?: ReactNode }) {
@@ -100,7 +108,8 @@ const Wait = ({ locale }: { locale: SpLocale }) => <div className="sp-panel sp-r
 export function BookingPage(props: Props) {
   const { token, locale } = props;
   const t = useMemo(() => spText(locale), [locale]);
-  const { record, returned, load } = useRecord<Booking>("booking", props, (b) => b.status === "CONFIRMED");
+  // Nothing more to wait for once the Hub has decided: confirmed, cancelled, run out, or with the team.
+  const { record, returned, back, load } = useRecord<Booking>("booking", props, (b) => b.status === "CONFIRMED" || b.status === "CANCELLED" || b.status === "EXPIRED" || b.status === "NEEDS_RESOLUTION");
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"view" | "move" | "cancel">("view");
   const [start, setStart] = useState<string | null>(null);
@@ -117,8 +126,10 @@ export function BookingPage(props: Props) {
     if (r.ok && r.url) return location.assign(r.url);
     setBusy(false);
     if (!r.ok) {
-      setMessage({ bad: true, text: t(ERR[r.error ?? ""] ?? "eFailed") });
+      setMessage({ bad: true, text: errorText(t, r, payWindowOf(b.offer).completeBy) });
       if (r.error === "slot_taken") { setStart(null); setRound((n) => n + 1); }
+      // The Hub knows more than this page showed (an offer price that can no longer be paid, a hold that ran out).
+      if (r.error === "offer_ended" || r.error === "hold_expired") void load();
       return;
     }
     setMode("view");
@@ -126,21 +137,49 @@ export function BookingPage(props: Props) {
     if (done) setMessage({ bad: false, text: t(done) });
     void load();
   };
-  const waiting = returned && b.status !== "CONFIRMED";
   const over = b.status === "CONFIRMED" && Date.parse(b.endsAt) < Date.now();
-  const state = waiting ? "CHECK" : over ? "COMPLETED" : b.status === "CONFIRMED" ? "CONFIRMED" : b.payable ? "HELD" : b.status === "CANCELLED" || b.status === "EXPIRED" ? "CANCELLED" : "REQUEST";
+  const paidUp = b.paymentStatus === "PAID" || b.paymentStatus === "DEPOSIT_PAID";
+  // Money is on its way or already there: the page came back from the payment, or the Hub knows of a payment.
+  const moneyMoving = back || b.paid || paidUp || b.paymentStatus === "PROCESSING";
+  // Order matters. What the Hub decided comes first: with the team, cancelled, run out. Only then the
+  // return from the payment. Paid but not confirmed is never a success, and never "pay again".
+  const state = b.status === "NEEDS_RESOLUTION" ? "NEEDS" : b.status === "CANCELLED" ? "CANCELLED" : b.status === "EXPIRED" ? "EXPIRED" : over ? "COMPLETED" : b.status === "CONFIRMED" ? (paidUp ? "PAID" : "CONFIRMED") : moneyMoving ? "CHECK" : b.payable ? "HELD" : "REQUEST";
+  const confirmed = state === "CONFIRMED" || state === "PAID";
+  const gone = state === "CANCELLED" || state === "EXPIRED";
+  // Four separate facts from the Hub. Nothing is subtracted on this page: money that went back is never shown as owed.
+  const money = moneyOf(b.payment, b.paymentStatus);
+  const amount = (a: { amount: string; currency: string }) => <bdi dir="ltr">{price(a.amount, a.currency, locale)}</bdi>;
+  // The offer price while the time is held: until when a payment can be started, and until when a running one can be completed.
+  const window = payWindowOf(b.offer);
+  const payFrom = window.startBy ? momentOf(window.startBy) : null;
+  const payTo = window.completeBy ? momentOf(window.completeBy) : null;
   const place = b.meetingType === "PHONE" ? t("phoneCall") : b.locationType === "ONLINE" ? t("online") : b.locationType === "CUSTOMER_SITE" ? t("atCustomer") : t("atStudio", { address: visitAddress });
   return (
-    <Frame kicker={t("yourBooking")} title={t(`s${state}`)} text={t(`s${state}text`)} good={state === "CONFIRMED"} received={state === "REQUEST"}>
+    <Frame kicker={t("yourBooking")} title={t(`s${state}`)} text={t(state === "PAID" ? "sCONFIRMEDtext" : state === "CHECK" && !returned ? "checkLong" : `s${state}text`)} good={confirmed} received={state === "REQUEST" || state === "NEEDS" || state === "CHECK"}>
       <dl className="sp-facts" aria-live="polite">
         <div><dt>{b.service}</dt><dd>{b.package}</dd></div>
-        <div><dt>{t("when")}</dt><dd>{dayLong(b.startsAt, locale)}<br /><bdi dir="ltr">{timeOf(b.startsAt)} – {timeOf(b.endsAt)}</bdi> <small>({t("berlinTime")})</small></dd></div>
-        <div><dt>{t("where")}</dt><dd>{place}</dd></div>
-        {b.price && Number(b.price.gross) > 0 && <div><dt>{t("price")}</dt><dd><bdi dir="ltr">{price(b.price.net, b.price.currency, locale)}</bdi> {t("net")}<br /><small>{t("inclVat", { gross: price(b.price.gross, b.price.currency, locale), rate: rate(b.price.taxRatePercent) })}</small></dd></div>}
+        <div><dt>{t("when")}</dt><dd>{dayLong(b.startsAt, locale)} <small><bdi dir="ltr">{dateNumeric(b.startsAt)}</bdi></small><br /><bdi dir="ltr">{timeOf(b.startsAt)} – {timeOf(b.endsAt)}</bdi> <small>({t("berlinTime")})</small></dd></div>
+        <div><dt>{t("where")}</dt><dd>{place}{b.locationType === "CUSTOMER_SITE" && b.shootAddress ? <><br /><bdi>{b.shootAddress}</bdi></> : null}</dd></div>
+        {b.price && Number(b.price.gross) > 0 && <div><dt>{t("total")}</dt><dd><b><bdi dir="ltr">{price(b.price.gross, b.price.currency, locale)}</bdi></b> {t("grossIncl", { rate: rate(b.price.taxRatePercent) })}<br /><small>{t("netBeside", { net: price(b.price.net, b.price.currency, locale) })}</small></dd></div>}
+        {/* The total is what was agreed. What arrived stands beside it, in its own currency, and is never called the total. */}
+        {money && !money.refunded && <div><dt>{t("paidRow")}</dt><dd>{amount(money.collected ?? money.net)}</dd></div>}
+        {money?.refunded && money.collected && <div><dt>{t("collectedRow")}</dt><dd>{amount(money.collected)}</dd></div>}
+        {money?.refunded && <div><dt>{t("refundedRow")}</dt><dd>{amount(money.refunded)}</dd></div>}
+        {money?.refunded && <div><dt>{t("keptRow")}</dt><dd>{amount(money.net)}</dd></div>}
+        {/* Only an amount the Hub itself states as due. */}
+        {money?.due && !gone && <div><dt>{t("openRow")}</dt><dd>{amount(money.due)}</dd></div>}
+        {!money && paidUp && !gone && <div><dt>{t("payRow")}</dt><dd>{t(b.paymentStatus === "PAID" ? "payReceived" : "depositReceived")}</dd></div>}
         <div><dt>{t("reference")}</dt><dd><bdi dir="ltr">{b.reference}</bdi></dd></div>
       </dl>
       {message && <p className={message.bad ? "sp-error" : "sp-notice"} role={message.bad ? "alert" : "status"}>{message.text}</p>}
-      {state === "REQUEST" && b.offer && <p className="sp-notice">{b.offer.late ? t("offerLate") : t("confirmBy", { date: dayNumeric(b.offer.confirmBy) })}</p>}
+      {b.revisions ? <p className="bk-incl"><Icon name="check" size={18} />{t(b.revisions === 1 ? "revisionsOne" : "revisionsMany", { n: b.revisions })}</p> : null}
+      {state === "PAID" && b.invoice === "preparing" && <p className="sp-notice">{t("invoiceSoon")}</p>}
+      {state === "HELD" && payFrom && payTo && <p className="sp-notice">{t("payWindow", { startTime: payFrom.time, startDate: payFrom.date, endTime: payTo.time, endDate: payTo.date })}</p>}
+      {state === "HELD" && <p className="sp-notice">{b.holdUntil ? t("holdUntil", { time: `\u2066${timeOf(b.holdUntil)}\u2069`, date: `\u2066${dateNumeric(b.holdUntil)}\u2069` }) : t("holdNote")}</p>}
+      {state === "CHECK" && !returned && <><a className="sp-second" href={whatsappHref(b.reference)} target="_blank" rel="noopener noreferrer">{t("whatsapp")}</a></>}
+      {gone && moneyMoving && <><p className="sp-notice">{t("paidAsk")}</p><a className="sp-second" href={whatsappHref(b.reference)} target="_blank" rel="noopener noreferrer">{t("whatsapp")}</a></>}
+      {state === "NEEDS" && <a className="sp-second" href={whatsappHref(b.reference)} target="_blank" rel="noopener noreferrer">{t("whatsapp")}</a>}
+      {state === "REQUEST" && b.offer && (b.offer.late || b.offer.confirmBy) && <p className="sp-notice">{b.offer.late ? t("offerLate") : b.offer.confirmBy ? t("confirmBy", { date: dayNumeric(b.offer.confirmBy) }) : null}</p>}
       {state === "REQUEST" && (
         <section className="bk-after">
           <h2 className="sp-h3">{t("after")}</h2>
@@ -150,17 +189,31 @@ export function BookingPage(props: Props) {
       )}
       {b.meetingUrl && !over && <a className="sp-cta" href={b.meetingUrl} target="_blank" rel="noopener noreferrer"><Icon name="video" size={22} /><span>{t("joinMeet")}</span></a>}
       {state === "HELD" && <><button type="button" className="sp-cta" disabled={busy} onClick={() => void act({ action: "pay" }, null)}><Icon name="lock" size={22} /><span>{t("toPay")}</span></button><p className="sp-fine">{t("stripe")}</p></>}
-      {state === "CONFIRMED" && mode === "view" && (b.canChange ? <div className="sp-pair"><button type="button" className="sp-second" onClick={() => { setMode("move"); setMessage(null); }}>{t("move")}</button><button type="button" className="sp-second" onClick={() => { setMode("cancel"); setMessage(null); }}>{t("cancel")}</button><p className="sp-fine">{t("changeUntil", { n: b.changeHours ?? 0 })}</p></div> : <p className="sp-fine">{t(b.changeHours === null ? "changeAsk" : "tooLate")} <a className="sp-link" href={whatsappHref(b.reference)}>{t("whatsapp")}</a></p>)}
+      {confirmed && mode === "view" && (b.canChange ? <div className="sp-pair"><button type="button" className="sp-second" onClick={() => { setMode("move"); setMessage(null); }}>{t("move")}</button><button type="button" className="sp-second" onClick={() => { setMode("cancel"); setMessage(null); }}>{t("cancel")}</button><p className="sp-fine">{t("changeUntil", { n: b.changeHours ?? 0 })}</p></div> : <p className="sp-fine">{t(b.changeHours === null ? "changeAsk" : "tooLate")} <a className="sp-link" href={whatsappHref(b.reference)}>{t("whatsapp")}</a></p>)}
       {mode === "move" && <div className="sp-panel"><SlotPicker load={slots} loadKey={`${token}|${round}`} value={start} onChange={setStart} locale={locale} t={t} title={t("move")} /><div className="sp-pair"><button type="button" className="sp-cta" disabled={!start || busy} onClick={() => void act({ action: "reschedule", start }, "moved")}><span>{t("moveTo")}</span></button><button type="button" className="sp-second" onClick={() => setMode("view")}>{t("back")}</button></div></div>}
+      {!gone && mode === "view" && <CopyLink t={t} />}
       {mode === "cancel" && <div className="sp-panel" role="group" aria-label={t("cancel")}><p><b>{t("cancelSure")}</b></p><div className="sp-pair"><button type="button" className="sp-second sp-danger" disabled={busy} onClick={() => void act({ action: "cancel" }, null)}>{t("cancelYes")}</button><button type="button" className="sp-second" onClick={() => setMode("view")}>{t("keep")}</button></div></div>}
     </Frame>
   );
 }
 
+/** The page's own address, for the customer's notes or another device. Nothing is sent anywhere. */
+function CopyLink({ t }: { t: T }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(location.origin + location.pathname);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch { /* no clipboard: the address bar still has the link */ }
+  };
+  return <button type="button" className="sp-second sp-copy" onClick={() => void copy()} aria-live="polite">{t(copied ? "copied" : "copyLink")}</button>;
+}
+
 export function OrderPage(props: Props) {
   const { token, locale } = props;
   const t = useMemo(() => spText(locale), [locale]);
-  const { record, returned, load } = useRecord<Order>("order", props, (o) => o.status === "PAID");
+  const { record, returned, back, load } = useRecord<Order>("order", props, (o) => o.status === "PAID" || o.status === "CANCELLED" || o.status === "EXPIRED");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ bad: boolean; text: string } | null>(null);
   if (record === null) return <Wait locale={locale} />;
@@ -172,14 +225,17 @@ export function OrderPage(props: Props) {
     const r = await post(`order-change/${token}`, { ...body, locale });
     if (r.ok && r.url) { location.assign(r.url); return r; }
     setBusy(false);
-    setMessage(r.ok ? (done ? { bad: false, text: t(done) } : null) : { bad: true, text: t(ERR[r.error ?? ""] ?? "eFailed") });
+    setMessage(r.ok ? (done ? { bad: false, text: t(done) } : null) : { bad: true, text: errorText(t, r) });
     await load();
     return r;
   };
   const paid = o.status === "PAID";
   const expired = o.status === "QUOTE_SENT" && o.quote && Date.parse(o.quote.validUntil) < Date.now();
+  // Closed by the Hub comes before "we are checking your payment"; after a return from the payment nothing offers to pay again.
+  const closed = o.status === "CANCELLED" || o.status === "EXPIRED";
   const [title, text]: [TextKey, TextKey | null] =
-    returned && !paid ? ["sCHECK", "sCHECKtext"]
+    closed ? ["oCLOSED", null]
+    : back && !paid && o.payable ? ["sCHECK", returned ? "sCHECKtext" : "checkLong"]
     : paid ? ["oPAID", o.intake.length && !o.intakeCompleted ? "oPAIDtext" : "oREADYtext"]
     : o.status === "QUOTE_REQUESTED" ? ["oQUOTE", "oQUOTEtext"]
     : o.status === "QUOTE_SENT" ? ["oOFFER", "oOFFERtext"]
@@ -204,7 +260,9 @@ export function OrderPage(props: Props) {
           {!expired && <div className="sp-pair"><button type="button" className="sp-cta" disabled={busy} onClick={() => void act({ action: "quote", accept: true, expectedGross: o.quote!.gross }, null)}><span>{t("accept")}</span></button><button type="button" className="sp-second" disabled={busy} onClick={() => void act({ action: "quote", accept: false, expectedGross: o.quote!.gross }, null)}>{t("decline")}</button></div>}
         </div>
       )}
-      {o.payable && !returned && o.status !== "QUOTE_SENT" && <><button type="button" className="sp-cta" disabled={busy} onClick={() => void act({ action: "pay" }, null)}><Icon name="lock" size={22} /><span>{t("payNow", { price: price(o.amountDue, o.currency, locale) })}</span></button><p className="sp-fine">{t("stripe")}</p></>}
+      {closed && back && <><p className="sp-notice">{t("paidAsk")}</p><a className="sp-second" href={whatsappHref(o.reference)} target="_blank" rel="noopener noreferrer">{t("whatsapp")}</a></>}
+      {back && !paid && !closed && o.payable && !returned && <a className="sp-second" href={whatsappHref(o.reference)} target="_blank" rel="noopener noreferrer">{t("whatsapp")}</a>}
+      {o.payable && !back && !closed && o.status !== "QUOTE_SENT" && <><button type="button" className="sp-cta" disabled={busy} onClick={() => void act({ action: "pay" }, null)}><Icon name="lock" size={22} /><span>{t("payNow", { price: price(o.amountDue, o.currency, locale) })}</span></button><p className="sp-fine">{t("stripe")}</p></>}
       {o.status === "QUOTE_REQUESTED" && <a className="sp-cta" href={`${spPath(locale, "beratung")}?from=${o.slug}`}><Icon name="calendar" size={22} /><span>{t("bookCall")}</span></a>}
       {o.subscription && paid && <Subscription s={o.subscription} t={t} locale={locale} />}
       {o.shoot && <Shoot token={token} locale={locale} left={o.subscription?.credits.find((c) => c.unit === "shoots")?.left ?? 0} done={() => void load()} />}
@@ -239,7 +297,7 @@ function Shoot({ token, locale, left, done }: { token: string; locale: SpLocale;
     const r = await post(`order-change/${token}`, { action: "shoot", start, locale });
     setBusy(false);
     if (r.ok) { setBooked(r.startsAt ?? start); done(); return; }
-    setError(t(ERR[r.error ?? ""] ?? "eFailed"));
+    setError(errorText(t, r));
     if (r.error === "slot_taken") { setStart(null); setRound((n) => n + 1); }
   };
   return (
