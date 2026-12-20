@@ -24,7 +24,6 @@ export const site = {
   vatId: "DE364219286",
   // Retired: the old Google appointment page. Free consultations are booked on
   // the site itself (consultationHref); keep this only as a record for the cutover.
-  legacyGoogleBookingUrl: "https://calendar.app.google/wuaBBFtxvHvxJSga6",
   facebook: "https://www.facebook.com/netwitcher.de",
   instagram: "https://www.instagram.com/netwitcher",
   linkedin: "https://www.linkedin.com/company/netwitcher",

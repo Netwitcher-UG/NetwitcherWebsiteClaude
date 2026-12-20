@@ -4,7 +4,7 @@ import type { Locale } from "@/lib/i18n/locale";
 
 const TEXT = {
   de: { title: "Direkt buchen oder bestellen", intro: "Pakete, Preise und freie Termine auf einen Blick." },
-  ar: { title: "احجز أو اطلب مباشرة", intro: "الباقات والأسعار والمواعيد المتاحة بمكان واحد." },
+  ar: { title: "احجز أو اطلب مباشرة", intro: "الباقات والأسعار والمواعيد المتاحة في مكان واحد." },
 };
 
 /** Links to the service pages the Hub has published. Until the first one is online, nothing is shown. */

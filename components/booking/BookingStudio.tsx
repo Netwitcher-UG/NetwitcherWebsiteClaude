@@ -42,6 +42,8 @@ const UI = {
     toConfirm: "Weiter zur Bestätigung",
     secure: "Sichere Zahlung über Stripe",
     freeNote: "Kostenlos und unverbindlich",
+    requestNote: "Du zahlst jetzt nichts. Wir bestätigen dir Termin und Preis.",
+    payPage: "Lieber direkt online buchen? Zur Leistungsseite",
     pickFirst: "Wähle Paket, Tag und Uhrzeit",
     slotGone: "Deine gewählte Uhrzeit passt nicht zur Dauer des neuen Pakets. Bitte wähle eine neue Uhrzeit.",
     noDays: "In diesem Zeitraum ist kein Termin frei.",
@@ -70,6 +72,8 @@ const UI = {
     toConfirm: "متابعة للتأكيد",
     secure: "دفع آمن عبر Stripe",
     freeNote: "مجاني ودون التزام",
+    requestNote: "لا تدفع شيئًا الآن. نؤكد لك الموعد والسعر أولًا.",
+    payPage: "تفضّل الحجز المباشر أونلاين؟ افتح صفحة الخدمة",
     pickFirst: "اختر الباقة واليوم والوقت",
     slotGone: "الوقت الذي اخترته لا يناسب مدة الباقة الجديدة. يرجى اختيار وقت آخر.",
     noDays: "لا توجد مواعيد متاحة في هذه الفترة.",
@@ -112,7 +116,10 @@ export function BookingStudio({
   onClose,
   framed = false,
   wanted = null,
+  payPage = null,
 }: {
+  /** The service page of the same service, where a package can be paid online. */
+  payPage?: string | null;
   locale: Locale;
   service: HubService;
   initialPackage: string | null;
@@ -185,8 +192,10 @@ export function BookingStudio({
 
   const timeZone = availability?.timezone ?? "Europe/Berlin";
   const needsAddress = service.booking.locationType === "CUSTOMER_SITE";
-  const requestMode = availability?.mode === "REQUEST";
   const dueNow = pkg ? Number(pkg.pricing.dueNow) : 0;
+  // This older page asks for no billing address, which the Hub needs before any payment: a priced package is sent
+  // from here as a request, and the button says so. Direct payment lives on the service pages.
+  const requestMode = availability?.mode === "REQUEST" || dueNow > 0;
   const willPay = dueNow > 0 && !requestMode;
   const free = !pkg || Number(pkg.pricing.gross) === 0;
 
@@ -346,6 +355,7 @@ export function BookingStudio({
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
+        request: requestMode,
         ...consentFields(),
         service: service.slug,
         package: pkgKey ?? undefined,
@@ -520,7 +530,8 @@ export function BookingStudio({
               {willPay && <LockIcon />}
               {busy ? t.working : willPay && pkg ? ui.payNow(money(pkg, pkg.pricing.dueNow)) : requestMode ? t.requestButton : t.bookFreeButton}
             </button>
-            <p className="text-center text-[13px] text-ink-3">{willPay ? ui.secure : ui.freeNote}</p>
+            <p className="text-center text-[13px] text-ink-3" data-testid="booking-note">{willPay ? ui.secure : dueNow > 0 ? ui.requestNote : ui.freeNote}</p>
+            {dueNow > 0 && payPage && <p className="text-center text-[13px]"><a href={payPage} className="font-semibold text-ink underline underline-offset-4" data-testid="booking-pay-page">{ui.payPage}</a></p>}
           </div>
         </form>
       </div>
@@ -640,7 +651,7 @@ export function BookingStudio({
           {willPay && <LockIcon />}
           {willPay || (!free && !requestMode) ? ui.toPayment : ui.toConfirm}
         </button>
-        <p className="text-center text-[13px] text-ink-3">{willPay ? ui.secure : ready ? ui.freeNote : ui.pickFirst}</p>
+        <p className="text-center text-[13px] text-ink-3">{willPay ? ui.secure : ready ? (dueNow > 0 ? ui.requestNote : ui.freeNote) : ui.pickFirst}</p>
       </div>
     </div>
   );

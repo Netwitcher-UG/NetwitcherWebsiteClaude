@@ -9,7 +9,7 @@ type Field = { key: string; label: string; required: boolean; options: string[] 
 const TYPES: Record<string, string> = { email: "email", phone: "tel", website: "url" };
 const COPY = {
   de: { sending: "Wird gesendet …", error: "Das hat nicht geklappt. Bitte versuche es erneut oder schreib uns per WhatsApp.", tooMany: "Zu viele Anfragen. Bitte versuche es später erneut.", consentRequired: "Bitte stimme der Verarbeitung deiner Angaben zu.", choose: "Bitte wählen" },
-  ar: { sending: "جارٍ الإرسال …", error: "لم ينجح الإرسال. حاول مرة أخرى أو راسلنا عبر واتساب.", tooMany: "طلبات كثيرة. حاول لاحقاً.", consentRequired: "يرجى الموافقة على معالجة بياناتك.", choose: "اختر" },
+  ar: { sending: "جارٍ الإرسال …", error: "لم ينجح الإرسال. حاول مرة أخرى أو راسلنا على واتساب.", tooMany: "طلبات كثيرة. حاول لاحقاً.", consentRequired: "يرجى الموافقة على معالجة بياناتك.", choose: "اختر" },
 } as const;
 
 /** The Hub's form block on the website: the inquiry becomes a lead in the Hub CRM. */

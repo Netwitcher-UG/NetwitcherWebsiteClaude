@@ -164,7 +164,7 @@ export function CampaignLanding({ page, locale, hub: catalogue, carry, fallbackH
                 </div>
               </div>
             )}
-            {linked && <div className="mt-5 lg:hidden"><LinkedPanel name="hero-offer" cta={CTA} testId="hero-cta" whatsapp={whatsappHref} /></div>}
+            {linked && <div className="mt-3 lg:hidden"><LinkedPanel name="hero-offer" cta={CTA} testId="hero-cta" whatsapp={whatsappHref} /></div>}
             {!linked && ctaLabel && (
               <div className="mt-5 lg:hidden">
                 {bookable ? (

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Offer, SpLocale } from "@/lib/service-pages";
-import { dayLong, isCalendar, isQuote, offerFacts, offerNote, price, spText, timeOf, type T } from "@/lib/service-text";
-import { Details, Review, problemsOf, type Errors, type Sale, type When } from "./details";
+import { dateNumeric, dayLong, isCalendar, isQuote, leadOf, offerFacts, offerNote, price, revisionsLine, spText, timeOf, type T } from "@/lib/service-text";
+import { billingOf, Details, Review, problemsOf, type Errors, type Sale, type When } from "./details";
 import { offersFor, PlaceSwitch, useFlow, type Mode } from "./flow";
 import { Icon } from "./icons";
 import { PriceDisplay, TotalBox, totalOf } from "./price";
@@ -58,7 +58,7 @@ export function FlowView() {
     if (wanted === "callback" && offer) return "callback";
     if (!offer || wanted === "callback" || !steps.includes(wanted)) return steps[0];
     if (wanted !== "choose" && wanted !== "time" && calendar && !choice.start) return "time";
-    if (wanted === "review" && Object.keys(problemsOf(form, { onSite, phone: canPhone && form.phoneCall, legal: false }, t)).length) return "details";
+    if (wanted === "review" && Object.keys(problemsOf(form, { onSite, phone: canPhone && form.phoneCall, legal: false, area: offer?.area === "BERLIN", bill: billingOf(sale, offer, onSite, form)?.ask }, t)).length) return "details";
     return wanted;
   })();
   const at = steps.indexOf(step as Step);
@@ -130,7 +130,7 @@ export function FlowView() {
   };
   const error = (field: string) => problem?.field === field && <p className="sp-error" role="alert">{problem.text}</p>;
 
-  const when: When = calendar && choice.start ? { day: dayLong(choice.start, locale), from: timeOf(choice.start), to: minutes ? timeOf(new Date(Date.parse(choice.start) + minutes * 60000).toISOString()) : null } : null;
+  const when: When = calendar && choice.start ? { day: dayLong(choice.start, locale), date: dateNumeric(choice.start), from: timeOf(choice.start), to: minutes ? timeOf(new Date(Date.parse(choice.start) + minutes * 60000).toISOString()) : null } : null;
   const hint = pays ? t("stripe") : free ? t("freeHint") : quote ? t("quoteHint") : t(calendar ? "requestHint" : "orderHint");
   const withSummary = step !== "callback" && offer !== null && !(free && step === "time");
   const extraList = priced.length > 0 && !offer?.monthly && !free ? (
@@ -197,7 +197,7 @@ export function FlowView() {
               <div id="sp-time">
                 <SlotPicker
                   load={load} loadKey={`${alias}|${extraKey}|${round}`} value={choice.start} onChange={pickTime} locale={locale} t={t} heading={heading}
-                  title={t(free ? "chooseCall" : page.slug === "podcast" ? "chooseStudio" : "chooseShoot")}
+                  title={t(free ? "chooseCall" : page.slug === "podcast" && offer.location === "STUDIO" ? "chooseStudio" : "chooseShoot")}
                   onMode={setSlotMode} notice={notice ?? (f.placeNotice ? t("placeChanged") : null)} minutes={minutes}
                   onLoaded={() => track("availability_view", { packageAlias: alias, location: offer.location, once: true })}
                   onEmpty={() => track("no_slots", { packageAlias: alias })}
@@ -279,7 +279,7 @@ function Summary({ offer, t, locale, when, calendar, priced, image, onPackage, o
     <section className="bk-sum" data-open={open || undefined} aria-label={t("summary")}>
       <button type="button" className="bk-sum-bar" aria-expanded={open} aria-controls="bk-sum-body" onClick={() => setOpen((x) => !x)}>
         <span><b>{offer.name}</b><small>{when ? <>{when.day}{locale === "ar" ? "، " : ", "}<bdi dir="ltr">{when.from}</bdi></> : facts.join(" · ")}</small></span>
-        {priced && offer.pricing && <strong><bdi dir="ltr">{price(offer.pricing.net, c, locale)}</bdi>{offer.sale && <s><bdi dir="ltr">{price(offer.sale.regular.net, c, locale)}</bdi></s>}</strong>}
+        {priced && offer.pricing && <strong><bdi dir="ltr">{price(offer.pricing[leadOf(offer)], c, locale)}</bdi>{offer.sale && <small className="bk-was">{t(offer.promotion ? "valueLabel" : "regular")} <s><bdi dir="ltr">{price(offer.sale.regular[leadOf(offer)], c, locale)}</bdi></s></small>}<small>{leadOf(offer) === "gross" ? t("grossIncl", { rate: Number(offer.pricing.taxRatePercent) }) : t("net")}</small></strong>}
         <Icon name="chevron" size={18} className="bk-turn" />
       </button>
       <div className="bk-sum-body" id="bk-sum-body">
@@ -296,6 +296,7 @@ function Summary({ offer, t, locale, when, calendar, priced, image, onPackage, o
           </div>
         )}
         {children}
+        {revisionsLine(offer, locale) && <p className="bk-incl"><Icon name="check" size={18} />{revisionsLine(offer, locale)}</p>}
         {note && <p className="bk-note">{note}</p>}
       </div>
     </section>

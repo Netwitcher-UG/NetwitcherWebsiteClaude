@@ -40,6 +40,8 @@ export async function BookingPage({ locale, searchParams }: { locale: Locale; se
     else choices = bookable;
   }
   const bookable = service && service.booking.bookable;
+  // Priced packages are requests on this page. Where the same service has its own page, that is where it can be paid online.
+  const payPage = bookable && (await getServiceList().catch(() => null))?.pages.some((p) => p.slug === service!.slug && p.locales.includes(locale)) ? spPath(locale, service!.slug) : null;
 
   return (
     <section className="pt-32 pb-24 md:pt-40">
@@ -50,7 +52,7 @@ export async function BookingPage({ locale, searchParams }: { locale: Locale; se
           <BookingChooser locale={locale} services={choices} />
         ) : bookable ? (
           <div className="max-w-[560px]">
-            <BookingStudio locale={locale} service={service!} initialPackage={pkg} links={{ terms: withLocale("/agb", locale), privacy: withLocale("/datenschutz", locale) }} />
+            <BookingStudio locale={locale} service={service!} initialPackage={pkg} payPage={payPage} links={{ terms: withLocale("/agb", locale), privacy: withLocale("/datenschutz", locale) }} />
           </div>
         ) : null}
         {choices.length > 1 ? null : bookable ? (

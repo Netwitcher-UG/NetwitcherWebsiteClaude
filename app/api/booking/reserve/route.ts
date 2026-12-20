@@ -39,6 +39,8 @@ export async function POST(request: NextRequest) {
     address: str(c.address, 300) || undefined,
     note: str(c.note, 1000) || undefined,
     customerType: c.customerType === "CONSUMER" ? "CONSUMER" : "BUSINESS",
+    // The visitor pressed "send request": the Hub keeps it a request, whatever recovers meanwhile.
+    ...(b.request === true ? { addressFallback: "request" as const } : {}),
   };
   const fields: string[] = [];
   if (!SLUG.test(service)) fields.push("service");

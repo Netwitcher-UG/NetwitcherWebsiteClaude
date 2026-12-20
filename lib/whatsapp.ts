@@ -20,7 +20,7 @@ const phone = site.whatsappNumber;
 export const FALLBACK_WHATSAPP: WaConfig = {
   enabled: true,
   source: "fallback",
-  greeting: { de: "Hallo! Wie können wir dir helfen?", ar: "أهلاً وسهلاً! كيف فينا نساعدك؟", en: "Hi! How can we help you?" },
+  greeting: { de: "Hallo! Wie können wir dir helfen?", ar: "أهلاً وسهلاً! كيف يمكننا مساعدتك؟", en: "Hi! How can we help you?" },
   options: [
     {
       key: "foto-video", icon: "camera", phoneNumber: phone, serviceSlugs: ["foto-videoproduktion", "studio"],
