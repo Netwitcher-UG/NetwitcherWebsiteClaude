@@ -43,7 +43,8 @@ export type SectionKey = "work" | "demo" | "offers" | "included" | "steps" | "fi
 export type ServicePageData = {
   slug: string; family: "A" | "B" | "C" | "D" | "E"; flow: Flow; locale: SpLocale; locales: SpLocale[]; industry: string; industries: string[]; version: number | null; preview: boolean;
   name: string; kicker: string; headline: string; highlight: string; subhead: string; cta: string; note: string; groups: { key: string; label: string; cta: string }[];
-  hero: { image: string; video: string | null; alt: string; chip: string; focus: string | null } | null; galleryTitle: string; gallery: GalleryItem[];
+  /** `frames` per device since the picture editor; an older Hub sends `focus` alone. */
+  hero: { image: string; video: string | null; alt: string; chip: string; focus: string | null; frames?: unknown } | null; galleryTitle: string; gallery: GalleryItem[];
   demo: string; demoTitle: string; demoNote: string; sections: SectionKey[]; included: string[]; excluded: string[]; steps: { title: string; text: string }[]; fit: string[]; faqs: { id: string; q: string; a: string }[];
   reviews: { id?: string; name: string; text: string; source?: string }[]; extras: Extra[]; scope: Scope[]; allowFiles: boolean; closingTitle: string; closingText: string; seoTitle: string; seoDescription: string; shareImage: string | null;
   offers: Offer[]; booking: { bookable: boolean; locationType: "STUDIO" | "CUSTOMER_SITE" | "ONLINE"; allowPhone: boolean; defaultDurationMinutes: number; selfServiceHours: number | null } | null; experiments: Experiment[];
@@ -91,6 +92,15 @@ export const getServiceList = cache(async (): Promise<{ pages: ServiceRef[]; tra
 });
 
 export class HubUnavailable extends Error {}
+
+/** Origin of the Hub's editor, for the draft preview in its frame. `HUB_EDITOR_ORIGIN` only when the API lives elsewhere. */
+export function hubEditorOrigin(): string | null {
+  try {
+    return new URL(process.env.HUB_EDITOR_ORIGIN || process.env.HUB_API_URL || "").origin;
+  } catch {
+    return null;
+  }
+}
 
 /** An offer can end while a cached copy still carries it: from then on the regular price counts here as well. */
 export const currentOffer = (o: Offer, now: number): Offer => (o.sale && Date.parse(o.sale.endsAt) <= now ? { ...o, pricing: o.sale.regular, sale: null, savingPercent: null, promotion: null } : o);
