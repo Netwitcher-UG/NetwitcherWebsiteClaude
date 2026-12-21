@@ -40,6 +40,8 @@ const M = {
   reviews: ["ماذا يقول عملاؤنا", "Das sagen Kunden", "What clients say"],
   extrasRequest: ["إضافات ممكنة حسب الطلب", "Auf Anfrage möglich", "Available on request"],
   play: ["تشغيل الفيديو", "Video abspielen", "Play video"],
+  editImage: ["تعديل الصورة", "Bild bearbeiten", "Edit picture"],
+  editingImage: ["اسحب الصورة لتحريكها", "Bild ziehen zum Verschieben", "Drag the picture to move it"],
   pause: ["إيقاف الفيديو", "Video anhalten", "Pause video"],
   next: ["التالي", "Weiter", "Next"],
   previous: ["السابق", "Zurück", "Previous"],

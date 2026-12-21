@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { getServiceList, getServicePage, spPath, spPrefix, SLUG, type Offer, type Place, type ServicePageData, type SpLocale } from "@/lib/service-pages";
+import { getServiceList, getServicePage, hubEditorOrigin, spPath, spPrefix, SLUG, type Offer, type Place, type ServicePageData, type SpLocale } from "@/lib/service-pages";
 import { duration, isCalendar, isQuote, offerFacts, offerNote, pieces, price, spText, type T } from "@/lib/service-text";
 import { site, whatsappHref } from "@/lib/site";
 import { Demo } from "./demos";
@@ -137,7 +137,7 @@ export async function ServicePage({ locale, ...props }: PageProps & { locale: Sp
             <h1 className="sp-h1"><Headline text={copy.headline} mark={copy.highlight} /></h1>
             <p className="sp-sub">{copy.subhead}</p>
           </div>
-          {page.hero && <div className="sp-hero-media"><HeroMedia hero={page.hero} locale={locale} /></div>}
+          {page.hero && <div className="sp-hero-media"><HeroMedia hero={page.hero} locale={locale} hubOrigin={page.preview ? hubEditorOrigin() : null} /></div>}
           <div className="sp-action" data-sp-hero-action>
             {!consult && <PlaceSwitch legend={t("place")} labels={places} name="sp-hero-place" />}
             {page.groups.length > 0 && <GroupSwitch label={page.name} />}

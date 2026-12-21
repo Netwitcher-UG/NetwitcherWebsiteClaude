@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { GalleryItem, ServicePageData, SpLocale } from "@/lib/service-pages";
 import { dayLong, spText, timeOf } from "@/lib/service-text";
@@ -8,26 +8,53 @@ import { useFlow } from "./flow";
 import { Icon, Play, WhatsApp } from "./icons";
 import type { Slot, SlotAnswer } from "./slots";
 import { track } from "./track";
+import { DESKTOP_MIN, TABLET_MIN, frameVars, readFrames, type Frames } from "./frame";
+import { sameImage, useHeroBridge } from "./hero-bridge";
 
-/** A photo first. The film only loads when somebody asks for it. */
-export function HeroMedia({ hero, locale }: { hero: NonNullable<ServicePageData["hero"]>; locale: SpLocale }) {
+/** A photo first, framed per device as set in the Hub. The film only loads when somebody asks for it. */
+export function HeroMedia({ hero, locale, hubOrigin = null }: { hero: NonNullable<ServicePageData["hero"]>; locale: SpLocale; hubOrigin?: string | null }) {
   const t = spText(locale);
   const [playing, setPlaying] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
-  const poster = <Image src={hero.image} alt={hero.alt} fill priority sizes="(max-width: 1023px) 94vw, 700px" quality={80} style={{ objectPosition: hero.focus ?? undefined }} />;
-  if (!hero.video) return <div className="sp-poster">{poster}{hero.chip && <span className="sp-chiplabel">{hero.chip}</span>}</div>;
-  if (playing)
+  const box = useRef<HTMLDivElement & HTMLButtonElement>(null);
+  const { frames, bridge, live, ask } = useHeroBridge(readFrames(hero), hubOrigin, box);
+  const framed = { "data-framed": "", style: frameVars(frames) as React.CSSProperties, ref: box, ...(bridge ? { "data-bridge": "" } : {}), ...(live ? { "data-editing": "" } : {}) };
+  const poster = <FramedPicture frames={frames} alt={hero.alt} />;
+  const edit = bridge && !live ? <span className="sp-edit-image" role="button" tabIndex={0} onClick={(e) => { e.preventDefault(); e.stopPropagation(); ask(); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ask(); } }}>{t("editImage")}</span> : null;
+  const editing = live ? <span className="sp-edit-image" data-live>{t("editingImage")}</span> : null;
+  if (!hero.video) return <div className="sp-poster" {...framed}>{poster}{hero.chip && <span className="sp-chiplabel">{hero.chip}</span>}{edit}{editing}</div>;
+  if (playing && !live)
     return (
       <div className="sp-poster sp-playing">
         <video ref={video} src={hero.video} poster={hero.image} controls autoPlay playsInline onEnded={() => track("proof_complete", { detail: "hero" })} aria-label={hero.alt} />
       </div>
     );
   return (
-    <button type="button" className="sp-poster" onClick={() => { setPlaying(true); track("proof_play", { detail: "hero" }); }} aria-label={`${t("play")}: ${hero.chip || hero.alt}`}>
+    <button type="button" className="sp-poster" {...framed} onClick={() => { if (live) return; setPlaying(true); track("proof_play", { detail: "hero" }); }} aria-label={`${t("play")}: ${hero.chip || hero.alt}`}>
       {poster}
       <span className="sp-play"><Play size={34} /></span>
       {hero.chip && <span className="sp-chiplabel">{hero.chip}</span>}
+      {edit}{editing}
     </button>
+  );
+}
+
+const SIZES = "(max-width: 1023px) 94vw, 700px";
+
+/** One file for every device is a plain image; a device with its own file gets a <picture> source at its breakpoint. */
+function FramedPicture({ frames, alt }: { frames: Frames; alt: string }) {
+  if (sameImage(frames)) return <Image src={frames.mobile.image} alt={alt} fill priority sizes={SIZES} quality={80} />;
+  const props = (src: string) => getImageProps({ src, alt, fill: true, sizes: SIZES, quality: 80, priority: true }).props;
+  const desktop = props(frames.desktop.image);
+  const tablet = props(frames.tablet.image);
+  const mobile = props(frames.mobile.image);
+  return (
+    <picture>
+      <source media={`(min-width: ${DESKTOP_MIN}px)`} srcSet={desktop.srcSet} sizes={SIZES} />
+      <source media={`(min-width: ${TABLET_MIN}px)`} srcSet={tablet.srcSet} sizes={SIZES} />
+      {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- props from getImageProps, alt included */}
+      <img {...mobile} />
+    </picture>
   );
 }
 
