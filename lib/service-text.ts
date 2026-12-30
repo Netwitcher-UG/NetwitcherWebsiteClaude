@@ -75,8 +75,11 @@ const M = {
   vatLine: ["ضريبة {rate}%", "MwSt. {rate} %", "VAT {rate}%"],
   rest: ["الباقي بعد التنفيذ", "Rest nach der Leistung", "Remaining, after delivery"],
   thenMonthly: ["ثم {price} كل شهر إلى أن تلغي الاشتراك.", "Danach {price} jeden Monat, bis du kündigst.", "Then {price} every month until you cancel."],
-  minTerm: ["أقل مدة: {n} شهرًا.", "Mindestlaufzeit: {n} Monate.", "Minimum term: {n} months."],
-  cancelNotice: ["الإلغاء قبل {n} يومًا من نهاية الشهر.", "Kündigung bis {n} Tage vor Monatsende.", "Cancel up to {n} days before the month ends."],
+  minTerm: ["أقل مدة: {term}.", "Mindestlaufzeit: {term}.", "Minimum term: {term}."],
+  // A fixed number of payments: nobody has to cancel, and nobody can be charged longer than said here.
+  fixedTerm: ["المدة ثابتة: {term}. تدفع {price} كل شهر، أي {payments}. بعدها ينتهي الاشتراك تلقائيًا.", "Feste Laufzeit: {term}. Du zahlst {price} pro Monat, insgesamt {payments}. Danach endet das Abo von selbst.", "Fixed term: {term}. You pay {price} a month, {payments} in total. Then the subscription ends by itself."],
+  fixedShort: ["المدة {term}، بدفعة كل شهر، ثم ينتهي تلقائيًا", "Laufzeit {term}, eine Zahlung pro Monat, endet von selbst", "{term}, one payment a month, ends by itself"],
+  cancelNotice: ["الإلغاء ممكن حتى {days} قبل نهاية الشهر المدفوع.", "Kündigung bis {days} vor Ende des bezahlten Monats.", "Cancel up to {days} before the end of the paid month."],
   oneQuestion: ["سؤال واحد قبل أن نكمل", "Noch eine Frage", "One question first"],
   rolesOurs: ["علينا", "Das machen wir", "What we do"],
   rolesYours: ["عليك", "Das machst du", "What you do"],
@@ -269,6 +272,9 @@ const M = {
   creditLine: ["بقي {left} من {total}", "{left} von {total} übrig", "{left} of {total} left"],
   renews: ["يتجدد في {date}", "Verlängert sich am {date}", "Renews on {date}"],
   ends: ["ينتهي في {date}", "Endet am {date}", "Ends on {date}"],
+  subPaid: ["تم دفع {paid} من {payments}", "{paid} von {payments} bezahlt", "{paid} of {payments} paid"],
+  subNext: ["الدفعة القادمة في {date}", "Nächste Zahlung am {date}", "Next payment on {date}"],
+  subFixed: ["المدة ثابتة: {term}. بعدها ينتهي الاشتراك تلقائيًا، ولا داعي للإلغاء. لأي سؤال راسلنا.", "Feste Laufzeit: {term}. Danach endet das Abo von selbst, du musst nicht kündigen. Bei Fragen schreib uns.", "Fixed term: {term}. Then the subscription ends by itself, no need to cancel. Questions? Write to us."],
   subCancel: ["للإلغاء أو الإيقاف المؤقت راسلنا.", "Zum Kündigen oder Pausieren schreib uns.", "To cancel or pause, write to us."],
   shootTitle: ["احجز موعد التصوير المشمول", "Enthaltenen Dreh buchen", "Book your included shoot"],
   shootBook: ["تأكيد موعد التصوير", "Drehtermin bestätigen", "Confirm the shoot"],
@@ -460,6 +466,23 @@ export const percent = (n: number, locale: SpLocale) => `−${num(n, locale)}${l
 
 /** "5 Videos": Arabic counts 3 to 10 in the plural, everything above in the singular. */
 export const pieces = (n: number, locale: SpLocale) => spText(locale)(locale === "ar" && n >= 3 && n <= 10 ? "videoMany" : "pieces", { n });
+
+/** A counted word in the right form. Arabic has its own forms for one, two, three to ten, and more. */
+const counted = (n: number, locale: SpLocale, ar: [string, string, string, string], de: [string, string], en: [string, string]) =>
+  locale === "ar" ? (n === 1 ? ar[0] : n === 2 ? ar[1] : `${n} ${n <= 10 ? ar[2] : ar[3]}`) : `${n} ${(locale === "de" ? de : en)[n === 1 ? 0 : 1]}`;
+export const months = (n: number, locale: SpLocale) => counted(n, locale, ["شهر واحد", "شهران", "أشهر", "شهرًا"], ["Monat", "Monate"], ["month", "months"]);
+export const payments = (n: number, locale: SpLocale) => counted(n, locale, ["دفعة واحدة", "دفعتان", "دفعات", "دفعة"], ["Zahlung", "Zahlungen"], ["payment", "payments"]);
+const days = (n: number, locale: SpLocale) => counted(n, locale, ["يوم واحد", "يومين", "أيام", "يومًا"], ["Tag", "Tage"], ["day", "days"]);
+
+type Term = Pick<Offer, "monthly" | "minTermMonths" | "cancelNoticeDays" | "endsAfterTerm">;
+/** Said with the amount and the terms, in the price box and right above the paying button: it ends by itself, or it renews until cancelled. */
+export function monthlyTerms(o: Term, monthly: string, locale: SpLocale): string {
+  const t = spText(locale);
+  if (o.endsAfterTerm && o.minTermMonths) return t("fixedTerm", { price: monthly, term: months(o.minTermMonths, locale), payments: payments(o.minTermMonths, locale) });
+  return [t("thenMonthly", { price: monthly }), o.minTermMonths ? t("minTerm", { term: months(o.minTermMonths, locale) }) : "", o.cancelNoticeDays ? t("cancelNotice", { days: days(o.cancelNoticeDays, locale) }) : ""].filter(Boolean).join(" ");
+}
+/** The same in a few words, under the monthly price of a package with a fixed number of payments. */
+export const termNote = (o: Term, locale: SpLocale) => (o.monthly && o.endsAfterTerm && o.minTermMonths ? spText(locale)("fixedShort", { term: months(o.minTermMonths, locale) }) : null);
 
 /** The facts of an offer in a fixed order: how much, how long, where. From fields, never from free text. */
 export function offerFacts(o: Offer, locale: SpLocale): string[] {
