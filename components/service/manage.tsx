@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { spPath, spPrefix } from "@/lib/service-path";
 import type { Pricing, SpLocale } from "@/lib/service-pages";
 import { failureOf, moneyOf } from "@/lib/booking-rules";
-import { dateLong, dateNumeric, dayLong, dayNumeric, momentOf, payWindowOf, price, rate, spText, timeOf, type T, type TextKey } from "@/lib/service-text";
+import { dateLong, dateNumeric, dayLong, dayNumeric, momentOf, payWindowOf, price, rate, spText, timeOf, type T, type TextKey, months, payments } from "@/lib/service-text";
 import { site, visitAddress, whatsappHref } from "@/lib/site";
 import { Field, Radios } from "./details";
 import { Icon } from "./icons";
@@ -15,7 +15,7 @@ type Booking = { reference: string; status: string; startsAt: string; endsAt: st
 type Order = {
   reference: string; kind: "ORDER" | "SUBSCRIPTION" | "QUOTE"; status: string; fulfillment: string; isTest: boolean; slug: string; firstName: string; service: string; package: string; monthly: boolean; pricing: Pricing | null;
   quote: (Pricing & { note: string; validUntil: string }) | null; amountDue: string; currency: string; payable: boolean; intake: { id: string; label: string; long: boolean; required: boolean }[]; answers: Record<string, string>; intakeCompleted: boolean; allowFiles: boolean; files: { name: string; sizeBytes: number }[];
-  subscription: { status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; credits: { unit: string; total: number; left: number }[] } | null; conversion: Conversion; shoot: { alias: string } | null;
+  subscription: { status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; /** The agreed months; missing from an older Hub. */ term?: { months: number; paid: number; ends: boolean } | null; credits: { unit: string; total: number; left: number }[] } | null; conversion: Conversion; shoot: { alias: string } | null;
   /** The free call that belongs to this order. Null: not offered here; missing from an older Hub. */
   call?: { booked: { startsAt: string; confirmed: boolean; meetingType: string | null; token: string } | null; allowPhone: boolean; hasPhone: boolean; minutes: number | null } | null;
 };
@@ -275,11 +275,14 @@ export function OrderPage(props: Props) {
 }
 
 function Subscription({ s, t, locale }: { s: NonNullable<Order["subscription"]>; t: ReturnType<typeof spText>; locale: SpLocale }) {
+  // Fixed payments that still run or have their end set. Kept on afterwards, it is an ordinary monthly plan again.
+  const fixed = s.term?.ends && (s.cancelAtPeriodEnd || s.term.paid < s.term.months) ? s.term : null;
   return (
     <section className="sp-panel">
       {s.credits.length > 0 && <><h2 className="sp-h3">{t("credits")}</h2><ul className="sp-credits">{s.credits.map((c) => <li key={c.unit}><b>{t(c.unit as TextKey)}</b><progress max={c.total} value={c.left} aria-label={t(c.unit as TextKey)} /><span>{t("creditLine", { left: c.left, total: c.total })}</span></li>)}</ul></>}
-      {s.currentPeriodEnd && <p>{t(s.cancelAtPeriodEnd ? "ends" : "renews", { date: dateLong(s.currentPeriodEnd, locale) })}</p>}
-      <p className="sp-fine sp-start">{t("subCancel")} <a className="sp-link" href={`mailto:${site.email}`}>{site.email}</a></p>
+      {fixed && <p>{t("subPaid", { paid: fixed.paid, payments: payments(fixed.months, locale) })}</p>}
+      {s.currentPeriodEnd && <p>{t(s.cancelAtPeriodEnd ? "ends" : fixed ? "subNext" : "renews", { date: dateLong(s.currentPeriodEnd, locale) })}</p>}
+      <p className="sp-fine sp-start">{fixed ? t("subFixed", { term: months(fixed.months, locale) }) : t("subCancel")} <a className="sp-link" href={`mailto:${site.email}`}>{site.email}</a></p>
     </section>
   );
 }

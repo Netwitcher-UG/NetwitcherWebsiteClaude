@@ -1,5 +1,5 @@
 import type { Offer, SpLocale } from "@/lib/service-pages";
-import { offerNote, percent, price, rate, savingOf, vatNoteOf, type T } from "@/lib/service-text";
+import { monthlyTerms, offerNote, percent, price, rate, savingOf, termNote, vatNoteOf, type T } from "@/lib/service-text";
 
 /** Money on screen. Service pages, ad pages and the booking all use this, so a price looks and reads the same everywhere. */
 const cents = (v: string) => Math.round(Number(v) * 100);
@@ -31,6 +31,7 @@ export function PriceDisplay({ o, locale, t, small = false, note = false, later 
   const c = o.pricing.currency;
   const free = cents(o.pricing.gross) === 0;
   const text = note ? offerNote(o, locale) : null;
+  const term = termNote(o, locale);
   return (
     <span className="nw-price" data-small={small || undefined}>
       <span className="nw-price-main">
@@ -42,6 +43,8 @@ export function PriceDisplay({ o, locale, t, small = false, note = false, later 
         {!free && <small>{t("net")}{o.monthly ? ` ${t("perMonth")}` : ""}</small>}
       </span>
       <SavingsBadge o={o} locale={locale} t={t} />
+      {/* How long a monthly price is owed belongs to the price itself. */}
+      {term && <span className="nw-price-vat">{term}</span>}
       {!small && <VatNote o={o} locale={locale} later={later} />}
       {text && <span className="nw-price-note">{text}</span>}
     </span>
@@ -62,9 +65,6 @@ export function totalOf(offer: Offer, extras: { net: string }[]): Total | null {
   const dueNow = full ? money(gross) : offer.paymentMode === "DEPOSIT_PERCENT" ? money(Math.round((gross * cents(offer.pricing.dueNow)) / cents(offer.pricing.gross))) : offer.pricing.dueNow;
   return { net: money(net), tax: money(tax), gross: money(gross), dueNow, regularNet: offer.sale ? money(cents(offer.sale.regular.net) + more) : null };
 }
-
-/** A monthly package renews by itself: said with the amount and the terms, in the price box and right above the paying button. */
-export const monthlyTerms = (offer: Offer, monthly: string, t: T): string => [t("thenMonthly", { price: monthly }), offer.minTermMonths ? t("minTerm", { n: offer.minTermMonths }) : "", offer.cancelNoticeDays ? t("cancelNotice", { n: offer.cancelNoticeDays }) : ""].filter(Boolean).join(" ");
 
 /** What the choice costs. Before the last step only net amounts; in the last step (`final`) VAT and the full amount, before anything is sent. */
 export function TotalBox({ offer, total, charged, final, extras = [], t, locale }: { offer: Offer; total: Total; charged: boolean; final: boolean; extras?: { name: string; net: string }[]; t: T; locale: SpLocale }) {
@@ -89,7 +89,7 @@ export function TotalBox({ offer, total, charged, final, extras = [], t, locale 
         ) : <div className="sp-due"><dt>{t("netLine")}</dt><dd>{p(total.net)}</dd></div>}
       </dl>
       {!final && <p><VatNote o={offer} locale={locale} /></p>}
-      {offer.monthly && <p>{monthlyTerms(offer, monthly, t)}</p>}
+      {offer.monthly && <p>{monthlyTerms(offer, monthly, locale)}</p>}
     </div>
   );
 }

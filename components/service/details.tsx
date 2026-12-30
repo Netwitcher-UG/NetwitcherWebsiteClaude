@@ -6,11 +6,11 @@ import { spPrefix } from "@/lib/service-path";
 import { whatsappHref } from "@/lib/site";
 import type { Offer } from "@/lib/service-pages";
 import { billingOf, billingToSend, billingZipOk, failureOf, unpaidFallback, type Failure, type Sale } from "@/lib/booking-rules";
-import { asksScope, isCalendar, momentOf, offerFacts, offerNote, payWindowOf, price, revisionsLine, spText, type T, type TextKey } from "@/lib/service-text";
+import { asksScope, isCalendar, momentOf, offerFacts, offerNote, payWindowOf, price, revisionsLine, spText, type T, type TextKey, monthlyTerms } from "@/lib/service-text";
 import { adCheckoutStarted, adConversion, adStep, consentFields } from "./consent";
 import { useFlow } from "./flow";
 import { Icon } from "./icons";
-import { monthlyTerms, type Total } from "./price";
+import type { Total } from "./price";
 import { clearStore, type Form } from "./store";
 import { newKey, track, visitFields } from "./track";
 
@@ -343,7 +343,7 @@ export function Review({ when, calendar, canChoose, ...s }: Shared & { when: Whe
       {revisions && <p className="bk-incl"><Icon name="check" size={18} />{revisions}</p>}
       {note && <p className="sp-notice">{note}</p>}
       {pays && !note && <p className="sp-notice">{t(calendar ? "payAfter" : page.callAfterOrder ? "payAfterCall" : "payAfterOrder")}</p>}
-      {pays && offer.monthly && offer.pricing && total && <p className="sp-notice">{monthlyTerms(offer, price(total.gross, offer.pricing.currency, locale), t)}</p>}
+      {pays && offer.monthly && offer.pricing && total && <p className="sp-notice">{monthlyTerms(offer, price(total.gross, offer.pricing.currency, locale), locale)}</p>}
       <Legal s={s} t={t} />
       {message && (
         <div className="sp-error" role="alert">

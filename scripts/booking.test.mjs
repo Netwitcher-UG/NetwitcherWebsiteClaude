@@ -207,6 +207,18 @@ test("every price stands before VAT and says where the final price follows; VAT 
   // A monthly package says above the paying button that it renews, with the amount incl. VAT.
   assert.match(read("components/service/details.tsx"), /pays && offer\.monthly .*monthlyTerms\(offer, price\(total\.gross[^\n]*\n\s*<Legal/);
   assert.doesNotMatch(spText("ar")("after3"), /موعد/);
+  // A fixed number of payments says how many and that it ends; only an open-ended plan speaks of cancelling.
+  const { monthlyTerms, termNote } = await import("../lib/service-text.ts");
+  const fixed = { monthly: true, minTermMonths: 3, cancelNoticeDays: null, endsAfterTerm: true };
+  assert.equal(monthlyTerms(fixed, "357 €", "de"), "Feste Laufzeit: 3 Monate. Du zahlst 357 € pro Monat, insgesamt 3 Zahlungen. Danach endet das Abo von selbst.");
+  assert.match(monthlyTerms(fixed, "357 €", "ar"), /3 أشهر.*357 €.*3 دفعات.*ينتهي الاشتراك تلقائيًا/);
+  assert.match(monthlyTerms(fixed, "€357", "en"), /3 months.*€357.*3 payments.*ends by itself/);
+  for (const l of ["ar", "de", "en"]) assert.ok(termNote(fixed, l));
+  const open = { ...fixed, endsAfterTerm: undefined, cancelNoticeDays: 14 };
+  assert.equal(termNote(open, "de"), null);
+  assert.equal(monthlyTerms(open, "357 €", "de"), "Danach 357 € jeden Monat, bis du kündigst. Mindestlaufzeit: 3 Monate. Kündigung bis 14 Tage vor Ende des bezahlten Monats.");
+  assert.match(monthlyTerms({ ...open, minTermMonths: 1 }, "357 €", "de"), /Mindestlaufzeit: 1 Monat\./);
+  assert.match(monthlyTerms({ ...open, minTermMonths: 12 }, "357 €", "ar"), /12 شهرًا.*14 يومًا/);
   // "Before you pay anything" stands only where nothing is paid online.
   for (const l of ["ar", "de", "en"]) for (const k of ["hostTextPay", "hostShortPay"]) assert.doesNotMatch(spText(l)(k), /قبل أن تدفع|bevor du etwas bezahlst|before you pay/);
   assert.equal([...read("components/service/page.tsx").matchAll(/paidOnline \? "host(Text|Short)Pay"/g)].length, 2);
