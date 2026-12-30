@@ -265,7 +265,7 @@ export function OrderPage(props: Props) {
       {closed && back && <><p className="sp-notice">{t("paidAsk")}</p><a className="sp-second" href={whatsappHref(o.reference)} target="_blank" rel="noopener noreferrer">{t("whatsapp")}</a></>}
       {back && !paid && !closed && o.payable && !returned && <a className="sp-second" href={whatsappHref(o.reference)} target="_blank" rel="noopener noreferrer">{t("whatsapp")}</a>}
       {o.payable && !back && !closed && o.status !== "QUOTE_SENT" && <><button type="button" className="sp-cta" disabled={busy} onClick={() => void act({ action: "pay" }, null)}><Icon name="lock" size={22} /><span>{t("payNow", { price: price(o.amountDue, o.currency, locale) })}</span></button><p className="sp-fine">{t("stripe")}</p></>}
-      {o.call && <Call token={token} locale={locale} call={o.call} done={load} />}
+      {o.call && <Call token={token} locale={locale} call={o.call} paid={paid} done={load} />}
       {o.status === "QUOTE_REQUESTED" && !o.call && <a className="sp-cta" href={`${spPath(locale, "beratung")}?from=${o.slug}`}><Icon name="calendar" size={22} /><span>{t("bookCall")}</span></a>}
       {o.subscription && paid && <Subscription s={o.subscription} t={t} locale={locale} />}
       {o.shoot && <Shoot token={token} locale={locale} left={o.subscription?.credits.find((c) => c.unit === "shoots")?.left ?? 0} done={() => void load()} />}
@@ -285,7 +285,7 @@ function Subscription({ s, t, locale }: { s: NonNullable<Order["subscription"]>;
 }
 
 /** A time for the free call, right on the order's page: name and email are already known, one tap books it. */
-function Call({ token, locale, call, done }: { token: string; locale: SpLocale; call: NonNullable<Order["call"]>; done: () => Promise<unknown> }) {
+function Call({ token, locale, call, paid, done }: { token: string; locale: SpLocale; call: NonNullable<Order["call"]>; paid: boolean; done: () => Promise<unknown> }) {
   const t = useMemo(() => spText(locale), [locale]);
   const [start, setStart] = useState<string | null>(null);
   const [byPhone, setByPhone] = useState(false);
@@ -321,7 +321,7 @@ function Call({ token, locale, call, done }: { token: string; locale: SpLocale; 
       {start && askPhone && <Field label={t("phone")} error={error?.phone ? error.text : undefined}><input type="tel" inputMode="tel" autoComplete="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>}
       {error && !error.phone && <p className="sp-error" role="alert">{error.text}</p>}
       <button type="button" className="sp-cta" disabled={!start || busy} onClick={() => void book()}><Icon name="calendar" size={22} /><span>{t(busy ? "sending" : "bookFree")}</span></button>
-      <p className="sp-fine">{t("freeHint")}</p>
+      {!paid && <p className="sp-fine">{t("freeHint")}</p>}
     </section>
   );
 }

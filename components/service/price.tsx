@@ -63,6 +63,9 @@ export function totalOf(offer: Offer, extras: { net: string }[]): Total | null {
   return { net: money(net), tax: money(tax), gross: money(gross), dueNow, regularNet: offer.sale ? money(cents(offer.sale.regular.net) + more) : null };
 }
 
+/** A monthly package renews by itself: said with the amount and the terms, in the price box and right above the paying button. */
+export const monthlyTerms = (offer: Offer, monthly: string, t: T): string => [t("thenMonthly", { price: monthly }), offer.minTermMonths ? t("minTerm", { n: offer.minTermMonths }) : "", offer.cancelNoticeDays ? t("cancelNotice", { n: offer.cancelNoticeDays }) : ""].filter(Boolean).join(" ");
+
 /** What the choice costs. Before the last step only net amounts; in the last step (`final`) VAT and the full amount, before anything is sent. */
 export function TotalBox({ offer, total, charged, final, extras = [], t, locale }: { offer: Offer; total: Total; charged: boolean; final: boolean; extras?: { name: string; net: string }[]; t: T; locale: SpLocale }) {
   const c = offer.pricing!.currency;
@@ -86,7 +89,7 @@ export function TotalBox({ offer, total, charged, final, extras = [], t, locale 
         ) : <div className="sp-due"><dt>{t("netLine")}</dt><dd>{p(total.net)}</dd></div>}
       </dl>
       {!final && <p><VatNote o={offer} locale={locale} /></p>}
-      {offer.monthly && <p>{t("thenMonthly", { price: monthly })}{offer.minTermMonths ? ` ${t("minTerm", { n: offer.minTermMonths })}` : ""}{offer.cancelNoticeDays ? ` ${t("cancelNotice", { n: offer.cancelNoticeDays })}` : ""}</p>}
+      {offer.monthly && <p>{monthlyTerms(offer, monthly, t)}</p>}
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { asksScope, isCalendar, momentOf, offerFacts, offerNote, payWindowOf, pr
 import { adCheckoutStarted, adConversion, adStep, consentFields } from "./consent";
 import { useFlow } from "./flow";
 import { Icon } from "./icons";
-import type { Total } from "./price";
+import { monthlyTerms, type Total } from "./price";
 import { clearStore, type Form } from "./store";
 import { newKey, track, visitFields } from "./track";
 
@@ -343,6 +343,7 @@ export function Review({ when, calendar, canChoose, ...s }: Shared & { when: Whe
       {revisions && <p className="bk-incl"><Icon name="check" size={18} />{revisions}</p>}
       {note && <p className="sp-notice">{note}</p>}
       {pays && !note && <p className="sp-notice">{t(calendar ? "payAfter" : page.callAfterOrder ? "payAfterCall" : "payAfterOrder")}</p>}
+      {pays && offer.monthly && offer.pricing && total && <p className="sp-notice">{monthlyTerms(offer, price(total.gross, offer.pricing.currency, locale), t)}</p>}
       <Legal s={s} t={t} />
       {message && (
         <div className="sp-error" role="alert">

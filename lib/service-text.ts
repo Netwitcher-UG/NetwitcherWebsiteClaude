@@ -82,10 +82,13 @@ const M = {
   rolesYours: ["عليك", "Das machst du", "What you do"],
   hostTitle: ["تتحدث مع أنس مباشرة", "Du sprichst direkt mit Anas", "You talk to Anas directly"],
   hostText: ["بعد إرسال طلبك تختار موعد مكالمة مجانية. يشرح لك أنس كل التفاصيل ويجيب عن أسئلتك قبل أن تدفع أي مبلغ.", "Nach deiner Anfrage wählst du einen Termin für ein kostenloses Gespräch. Anas erklärt dir alles und beantwortet deine Fragen, bevor du etwas bezahlst.", "After your request you pick a time for a free call. Anas explains everything and answers your questions before you pay anything."],
+  // The same two sentences once the package is paid online: the call follows the payment, a question before it has its own link.
+  hostTextPay: ["بعد الدفع مباشرة تختار موعد مكالمتك مع أنس. يشرح لك كل التفاصيل ويجيب عن أسئلتك. وإن كان لديك سؤال قبل الطلب، احجز استشارة مجانية أولًا.", "Direkt nach der Zahlung wählst du deinen Termin mit Anas. Er erklärt dir alles und beantwortet deine Fragen. Du möchtest vorher etwas klären? Dann buche zuerst ein kostenloses Gespräch.", "Right after the payment you pick a time with Anas. He explains everything and answers your questions. Something to clear up first? Book a free call before you order."],
+  hostShortPay: ["بعد الدفع تختار موعد مكالمتك مع أنس.", "Nach der Zahlung wählst du deinen Termin mit Anas.", "After the payment you pick a time with Anas."],
   hostShort: ["بعد طلبك تتحدث مع أنس في مكالمة مجانية، قبل أن تدفع أي مبلغ.", "Nach der Anfrage sprichst du kostenlos mit Anas, bevor du etwas bezahlst.", "After your request you talk to Anas for free, before you pay anything."],
   notInTotal: ["ليست ضمن هذا المجموع. نتفق عليها في المكالمة.", "Nicht in dieser Summe. Wir besprechen das im Gespräch.", "Not part of this total. We agree on it in the call."],
   hostNext: ["أقرب موعد متاح", "Nächster freier Termin", "Next free time"],
-  askFirst: ["لديك سؤال قبل الطلب؟", "Noch eine Frage vor der Anfrage?", "A question before you order?"],
+  askFirst: ["لديك سؤال قبل الطلب؟", "Noch eine Frage vorab?", "A question before you order?"],
   callNext: ["بعد الإرسال مباشرة تختار موعد مكالمتك المجانية مع أنس.", "Direkt nach dem Senden wählst du deinen Termin für das kostenlose Gespräch mit Anas.", "Right after sending you pick a time for your free call with Anas."],
   callTitle: ["اختر موعد مكالمتك مع أنس", "Wähle deinen Termin mit Anas", "Pick your time with Anas"],
   callText: ["مكالمة مجانية يشرح لك فيها كل التفاصيل ويجيب عن أسئلتك.", "Ein kostenloses Gespräch: Anas erklärt dir alles und beantwortet deine Fragen.", "A free call: Anas explains everything and answers your questions."],
@@ -142,7 +145,7 @@ const M = {
   notHeld: ["لا يُحجز الموعد إلا بعد أن نؤكده لك.", "Der Termin ist erst reserviert, wenn wir ihn bestätigt haben.", "The time is only reserved once we have confirmed it."],
   compare: ["الباقات في نظرة واحدة", "Die Pakete im Überblick", "The packages at a glance"],
   yourPrice: ["السعر", "Preis", "Price"],
-  reviewTitlePay: ["راجع تفاصيل الحجز", "Prüfe deine Buchung", "Check your booking before you pay"],
+  reviewTitlePay: ["راجع طلبك قبل الدفع", "Prüfe deine Angaben vor der Zahlung", "Check everything before you pay"],
   contactData: ["بيانات التواصل", "Kontaktdaten", "Contact details"],
   after: ["ماذا يحدث بعد إرسال الطلب؟", "Wie geht es nach der Anfrage weiter?", "What happens after you send it?"],
   after1: ["نراجع الموعد ونؤكده لك بالبريد الإلكتروني. حتى ذلك الحين هو طلب وليس حجزًا مؤكدًا.", "Wir prüfen den Termin und bestätigen ihn per E-Mail. Bis dahin ist es eine Anfrage, keine feste Buchung.", "We check the date and confirm it by email. Until then it is a request, not a fixed booking."],
@@ -151,7 +154,7 @@ const M = {
   offerLate: ["انتهت مدة العرض قبل تأكيد الموعد. سنتفق معك على السعر قبل تثبيت أي شيء.", "Die Angebotsfrist ist vorbei, bevor der Termin bestätigt wurde. Wir klären den Preis mit dir, bevor etwas fest ist.", "The offer ended before the date was confirmed. We will agree the price with you before anything is fixed."],
   promoBy: ["يسري العرض إذا أكّدنا موعدك حتى {date}", "Gilt, wenn wir deinen Termin bis {date} bestätigen", "Get your date confirmed by {date}"],
   privacyDoc: ["سياسة الخصوصية", "Datenschutzerklärung", "privacy policy (German)"],
-  after3: ["يصلك رابط خاص بموعدك ترى فيه حالة الطلب.", "Du bekommst einen persönlichen Link, auf dem du den Stand der Anfrage siehst.", "You get a personal link that shows the status of your request."],
+  after3: ["يصلك رابط خاص ترى فيه حالة طلبك.", "Du bekommst einen persönlichen Link, auf dem du den Stand der Anfrage siehst.", "You get a personal link that shows the status of your request."],
   summary: ["طلبك", "Deine Auswahl", "Your choice"],
   showSummary: ["تفاصيل السعر", "Preis und Details", "Price and details"],
   packageHas: ["ماذا تشمل الباقة؟", "Was ist im Paket enthalten?", "What is in the package?"],
@@ -463,7 +466,9 @@ export function offerFacts(o: Offer, locale: SpLocale): string[] {
   const t = spText(locale);
   // The service's own word for what comes out (reels, photos, designs) stands in its first matching deliverable.
   const own = o.count ? o.deliverables.find((d) => d.length < 42 && new RegExp(`(^|\\D)${o.count}(\\D|$)`).test(d)) : undefined;
-  return [own ?? (o.count ? pieces(o.count, locale) : null), isCalendar(o) && o.durationMinutes ? duration(o.durationMinutes, locale) : null, isCalendar(o) && o.location && o.location !== "ONLINE" ? t(`place${o.location}`) : null].filter((x): x is string => Boolean(x));
+  // Arabic says "two shops" without a number. Only what is about videos may be counted as videos; the rest shows its summary.
+  const videos = [o.name, o.summary, ...o.deliverables].some((x) => /فيديو|ريل|فيلم|video|reel|film/i.test(x ?? ""));
+  return [own ?? (o.count && videos ? pieces(o.count, locale) : null), isCalendar(o) && o.durationMinutes ? duration(o.durationMinutes, locale) : null, isCalendar(o) && o.location && o.location !== "ONLINE" ? t(`place${o.location}`) : null].filter((x): x is string => Boolean(x));
 }
 /** 31.12.2026, in Berlin. An end at midnight belongs to the day before it. */
 /** 24.12.2026, the same in every language, for a day somebody has to find in a calendar. */
