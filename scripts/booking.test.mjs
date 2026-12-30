@@ -178,6 +178,14 @@ test("no deadline is written into the booking components", () => {
   for (const f of ["details.tsx", "manage.tsx", "booking.tsx", "price.tsx"]) assert.doesNotMatch(read(`components/service/${f}`), /\b20\d\d-\d\d-\d\d|\b\d{1,2}\.\d{1,2}\.20\d\d|\b\d{1,2}:\d{2}\b/, f);
 });
 
+test("the count of a package is never called videos when it is about something else", async () => {
+  const { offerFacts } = await import("../lib/service-text.ts");
+  const o = { count: 2, name: "متجرين", summary: "إدارة متجرين", deliverables: ["متجرين", "تحديث المنتجات"], flow: "SUBSCRIBE", durationMinutes: null, location: null };
+  assert.deepEqual(offerFacts(o, "ar"), []);
+  assert.deepEqual(offerFacts({ ...o, name: "Multi", summary: "Betreuung von 2 Shops", deliverables: ["2 Shops"] }, "de"), ["2 Shops"]);
+  assert.deepEqual(offerFacts({ ...o, count: 1, name: "فيديو واحد", summary: "مونتاج فيديو واحد", deliverables: ["فيديو ممنتج"] }, "ar"), ["1 فيديو"]);
+});
+
 test("every price stands before VAT and says where the final price follows; VAT and the total come in the last step", async () => {
   const { vatNoteOf } = await import("../lib/service-text.ts");
   const pricing = { net: "500.00", tax: "95.00", gross: "595.00", dueNow: "595.00", taxRatePercent: "19.00", currency: "EUR" };
@@ -195,6 +203,13 @@ test("every price stands before VAT and says where the final price follows; VAT 
   assert.match(read("components/service/booking.tsx"), /final=\{step === "review"\}/);
   // An order without an appointment never speaks of one.
   assert.match(read("components/service/details.tsx"), /calendar \? "payAfter" : page\.callAfterOrder \? "payAfterCall" : "payAfterOrder"/);
+  const { spText } = await import("../lib/service-text.ts");
+  // A monthly package says above the paying button that it renews, with the amount incl. VAT.
+  assert.match(read("components/service/details.tsx"), /pays && offer\.monthly .*monthlyTerms\(offer, price\(total\.gross[^\n]*\n\s*<Legal/);
+  assert.doesNotMatch(spText("ar")("after3"), /موعد/);
+  // "Before you pay anything" stands only where nothing is paid online.
+  for (const l of ["ar", "de", "en"]) for (const k of ["hostTextPay", "hostShortPay"]) assert.doesNotMatch(spText(l)(k), /قبل أن تدفع|bevor du etwas bezahlst|before you pay/);
+  assert.equal([...read("components/service/page.tsx").matchAll(/paidOnline \? "host(Text|Short)Pay"/g)].length, 2);
   assert.match(read("components/service/details.tsx"), /price\(pays \? total\.dueNow : total\.gross/);
 });
 

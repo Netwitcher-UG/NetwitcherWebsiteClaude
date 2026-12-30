@@ -84,6 +84,8 @@ export async function ServicePage({ locale, ...props }: PageProps & { locale: Sp
   const consult = page.family === "E";
   // The review of a running campaign is a conversation, so this one button leads to the calendar of the consultation.
   const reviewHref = page.slug === "paid-ads" ? `${spPath(locale, "beratung")}?from=${page.slug}` : null;
+  // While payments are off every offer is a request; the sentences about the call follow by themselves.
+  const paidOnline = page.offers.some((o) => o.payNow);
   const flowPage: FlowPage = { slug: page.slug, family: page.family, flow: page.flow, locale, industry: page.industry, version: page.version, name: page.name, groups: page.groups, offers: page.offers, extras: page.extras, scope: page.scope, callAfterOrder: page.callAfterOrder, booking: page.booking, cta: page.cta, thumb: page.hero?.image ?? null, locations: page.locations, sameBudget: page.sameBudget };
   const initialPlace: Place | null = page.locations.length > 1 ? (offer?.location && page.locations.includes(offer.location) ? offer.location : page.locations[0]) : null;
   const places = { STUDIO: t("placeSTUDIO"), CUSTOMER_SITE: t("placeCUSTOMER_SITE") };
@@ -128,7 +130,7 @@ export async function ServicePage({ locale, ...props }: PageProps & { locale: Sp
         <div className="sp-host-pic"><Image src={page.host.image} alt={page.host.alt} fill sizes="(max-width: 767px) 94vw, 480px" /></div>
         <div>
           <h2 className="sp-h2">{t("hostTitle")}</h2>
-          <p>{t("hostText")}</p>
+          <p>{t(paidOnline ? "hostTextPay" : "hostText")}</p>
           <HostTime slug={page.host.slug} alias={page.host.alias} locale={locale} />
           <a className="sp-second" href={`${spPath(locale, page.host.slug)}?from=${page.slug}`}>{t("talkFree")}</a>
         </div>
@@ -171,7 +173,7 @@ export async function ServicePage({ locale, ...props }: PageProps & { locale: Sp
             {cta}
             {reviewHref && <a className="sp-link sp-center" href="#offers">{t("offersTitle")}</a>}
             {!consult && !reviewHref && (page.flow === "SUBSCRIBE" || page.flow === "SCOPE_AND_QUOTE" || page.callAfterOrder) && <Unsure page={page} t={t} />}
-            {page.host ? <p className="sp-host-mini"><Image src={page.host.image} alt="" width={96} height={96} /><span>{t("hostShort")}</span></p> : page.callAfterOrder && offer && !offer.payNow && <p className="sp-fine">{t("orderHint")}</p>}
+            {page.host ? <p className="sp-host-mini"><Image src={page.host.image} alt="" width={96} height={96} /><span>{t(paidOnline ? "hostShortPay" : "hostShort")}</span></p> : page.callAfterOrder && offer && !offer.payNow && <p className="sp-fine">{t("orderHint")}</p>}
             {page.note && <p className="sp-fine">{page.note}</p>}
           </div>
           {page.hero && page.sections.includes("work") && gallery}
