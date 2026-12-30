@@ -6,7 +6,7 @@ import { spPrefix } from "@/lib/service-path";
 import { whatsappHref } from "@/lib/site";
 import type { Offer } from "@/lib/service-pages";
 import { billingOf, billingToSend, billingZipOk, failureOf, unpaidFallback, type Failure, type Sale } from "@/lib/booking-rules";
-import { isCalendar, momentOf, offerFacts, offerNote, payWindowOf, price, revisionsLine, spText, type T, type TextKey } from "@/lib/service-text";
+import { asksScope, isCalendar, momentOf, offerFacts, offerNote, payWindowOf, price, revisionsLine, spText, type T, type TextKey } from "@/lib/service-text";
 import { adCheckoutStarted, adConversion, adStep, consentFields } from "./consent";
 import { useFlow } from "./flow";
 import { Icon } from "./icons";
@@ -83,6 +83,8 @@ function useSend({ offer, sale, form: v, setErrors, onSite, canPhone, total, ext
   const area = onSite && offer.area === "BERLIN";
   const calendar = isCalendar(offer);
   const quote = sale === "quote";
+  // Only the answers this order asked for; one from another path stays here.
+  const answers = Object.fromEntries(page.scope.filter((s) => asksScope(s, offer, quote) && scope[s.id]?.length).map((s) => [s.id, scope[s.id]]));
   const bill = callback ? null : billingOf(sale, offer, onSite, v);
   const booking = JSON.stringify([offer.alias, calendar ? choice.start : null, area ? [v.street.trim(), v.houseNo.trim(), v.zip.trim(), v.city.trim()] : null]);
   const unpaidChosen = !callback && unpaidFor === booking;
@@ -119,14 +121,14 @@ function useSend({ offer, sale, form: v, setErrors, onSite, canPhone, total, ext
     const base = {
       locale, preview: preview || undefined, package: offer.alias, legal: v.legal, website_url: v.trap, ...visitFields(), ...consentFields(), customer,
       // Anything changed is a new request; the same content sent again is not.
-      idempotencyKey: keyFor(JSON.stringify([callback, offer.alias, start, ids, expectedGross, customer, quote ? scope : null, v.phoneCall])),
+      idempotencyKey: keyFor(JSON.stringify([callback, offer.alias, start, ids, expectedGross, customer, answers, v.phoneCall])),
     };
     try {
       const r = callback
         ? await send(`callback/${page.slug}`, base)
         : calendar
           ? await send(`book/${page.slug}`, { ...base, start, extras: ids, expectedGross, location: offer.location ?? undefined, meetingType: canPhone ? (v.phoneCall ? "PHONE" : "MEET") : undefined })
-          : await send(`order/${page.slug}`, { ...base, extras: ids, expectedGross, scope: quote && Object.keys(scope).length ? scope : undefined });
+          : await send(`order/${page.slug}`, { ...base, extras: ids, expectedGross, scope: Object.keys(answers).length ? answers : undefined });
       if (!r.ok) {
         sent = null;
         if (r.error === "slot_taken") return onSlotTaken("timeGone");
@@ -322,7 +324,7 @@ export function Review({ when, calendar, canChoose, ...s }: Shared & { when: Whe
         {when && row(t("stepTime"), <><b>{when.day}</b> <small><bdi dir="ltr">{when.date}</bdi></small><br /><bdi dir="ltr">{when.from}{when.to ? ` – ${when.to}` : ""}</bdi> {t("berlinTime")}</>, () => go("time"))}
         {onSite && row(t("address"), offer.area === "BERLIN" ? <>{addressLine(v)}<br /><small>{t("berlinOnly")}</small></> : v.address, toDetails)}
         {bill && row(t("billing"), bill.same ? t("billSameShort") : <>{v.business && v.company.trim() ? <>{v.company.trim()}<br /></> : null}{addressLine({ street: v.bStreet, houseNo: v.bHouseNo, zip: v.bZip, city: v.bCity })}<br />{v.bCountry.trim()}</>, toDetails)}
-        {quote && page.scope.filter((x) => scope[x.id]?.length).map((x) => row(x.label, scope[x.id].map((y) => x.options.find((o) => o.value === y)?.label).join(join), () => go("choose")))}
+        {page.scope.filter((x) => asksScope(x, offer, quote) && scope[x.id]?.length).map((x) => row(x.label, <>{scope[x.id].map((y) => x.options.find((o) => o.value === y)?.label).join(join)}{!quote && x.options.some((o) => o.offer && scope[x.id].includes(o.value)) && <><br /><small>{t("notInTotal")}</small></>}</>, () => go("choose")))}
         {row(t("contactData"), <>{v.name}{v.business && v.company ? `${join}${v.company}` : ""}<br /><bdi dir="ltr">{v.email}</bdi>{v.phone && <><br /><bdi dir="ltr">{v.phone}</bdi></>}</>, toDetails)}
         {v.note.trim() && row(t("note"), <span className="bk-said">{v.note}</span>, toDetails)}
         {total && !quote && offer.pricing && (
@@ -335,7 +337,7 @@ export function Review({ when, calendar, canChoose, ...s }: Shared & { when: Whe
       {sale === "request" && (
         <section className="bk-after">
           <h2 className="sp-h3">{t("after")}</h2>
-          <ol>{calendar ? <><li>{t("after1")}</li><li>{t("after2")}</li></> : <li>{t("orderHint")}</li>}<li>{t("after3")}</li></ol>
+          <ol>{calendar ? <><li>{t("after1")}</li><li>{t("after2")}</li></> : <>{page.callAfterOrder && <li>{t("callNext")}</li>}<li>{t("orderHint")}</li></>}<li>{t("after3")}</li></ol>
         </section>
       )}
       {revisions && <p className="bk-incl"><Icon name="check" size={18} />{revisions}</p>}
@@ -393,7 +395,7 @@ export function Field({ label, optional, hint, error, children }: { label: strin
   );
 }
 
-function Radios({ legend, name, value, onChange, options }: { legend: string; name: string; value: string; onChange: (v: string) => void; options: [string, string, ("video" | "phone")?][] }) {
+export function Radios({ legend, name, value, onChange, options }: { legend: string; name: string; value: string; onChange: (v: string) => void; options: [string, string, ("video" | "phone")?][] }) {
   return (
     <fieldset className="sp-switch sp-switch-form">
       <legend>{legend}</legend>

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { getServiceList, getServicePage, hubEditorOrigin, spPath, spPrefix, SLUG, type Offer, type Place, type ServicePageData, type SpLocale } from "@/lib/service-pages";
-import { duration, isCalendar, isQuote, offerFacts, offerNote, pieces, price, spText, type T } from "@/lib/service-text";
+import { duration, isCalendar, isQuote, leadOf, offerFacts, offerNote, pieces, price, spText, type T } from "@/lib/service-text";
 import { site, whatsappHref } from "@/lib/site";
 import { Demo } from "./demos";
 import { GroupCta, GroupOnly, GroupSwitch, OfferSeen, OpenButton, PlaceOnly, PlaceSwitch, ServiceFlow, StickyCta, type FlowPage } from "./flow";
 import { Icon, Pin } from "./icons";
-import { Gallery, HeroMedia, NextTimes, WhatsAppButton } from "./media";
+import { Gallery, HeroMedia, HostTime, NextTimes, WhatsAppButton } from "./media";
 import { PriceDisplay } from "./price";
 
 type Search = Record<string, string | string[] | undefined>;
@@ -40,7 +41,7 @@ export async function serviceMetadata(locale: SpLocale, props: PageProps): Promi
   const { page, preview } = r;
   const image = page.shareImage && `${site.url}${page.shareImage}`;
   return {
-    title: { absolute: `${page.seoTitle || page.name} | Netwitcher` },
+    title: { absolute: /netwitcher/i.test(page.seoTitle) ? page.seoTitle : `${page.seoTitle || page.name} | Netwitcher` },
     description: page.seoDescription,
     // Campaign parameters and industry links all point to the one permanent address.
     alternates: { canonical: spPath(locale, page.slug), languages: { ...Object.fromEntries(page.locales.map((l) => [l, spPath(l, page.slug)])), "x-default": spPath("de", page.slug) } },
@@ -83,7 +84,7 @@ export async function ServicePage({ locale, ...props }: PageProps & { locale: Sp
   const consult = page.family === "E";
   // The review of a running campaign is a conversation, so this one button leads to the calendar of the consultation.
   const reviewHref = page.slug === "paid-ads" ? `${spPath(locale, "beratung")}?from=${page.slug}` : null;
-  const flowPage: FlowPage = { slug: page.slug, family: page.family, flow: page.flow, locale, industry: page.industry, version: page.version, name: page.name, groups: page.groups, offers: page.offers, extras: page.extras, scope: page.scope, booking: page.booking, cta: page.cta, thumb: page.hero?.image ?? null, locations: page.locations, sameBudget: page.sameBudget };
+  const flowPage: FlowPage = { slug: page.slug, family: page.family, flow: page.flow, locale, industry: page.industry, version: page.version, name: page.name, groups: page.groups, offers: page.offers, extras: page.extras, scope: page.scope, callAfterOrder: page.callAfterOrder, booking: page.booking, cta: page.cta, thumb: page.hero?.image ?? null, locations: page.locations, sameBudget: page.sameBudget };
   const initialPlace: Place | null = page.locations.length > 1 ? (offer?.location && page.locations.includes(offer.location) ? offer.location : page.locations[0]) : null;
   const places = { STUDIO: t("placeSTUDIO"), CUSTOMER_SITE: t("placeCUSTOMER_SITE") };
   const ended = notice === "gone" ? page.endedOffer : null;
@@ -120,7 +121,19 @@ export async function ServicePage({ locale, ...props }: PageProps & { locale: Sp
         {page.excluded.length > 0 && <div><h2 className="sp-h3">{t("notIncluded")}</h2><ul className="sp-ticks sp-not">{page.excluded.map((x) => <li key={x}><Icon name="minus" size={20} />{x}</li>)}</ul></div>}
       </section>
     ),
+    roles: page.roles && <Roles key="roles" page={page} roles={page.roles} t={t} lead={offer ? leadOf(offer) : undefined} />,
     steps: consult ? null : steps,
+    host: page.host && (
+      <section className="sp-section sp-host" key="host">
+        <div className="sp-host-pic"><Image src={page.host.image} alt={page.host.alt} fill sizes="(max-width: 767px) 94vw, 480px" /></div>
+        <div>
+          <h2 className="sp-h2">{t("hostTitle")}</h2>
+          <p>{t("hostText")}</p>
+          <HostTime slug={page.host.slug} alias={page.host.alias} locale={locale} />
+          <a className="sp-second" href={`${spPath(locale, page.host.slug)}?from=${page.slug}`}>{t("talkFree")}</a>
+        </div>
+      </section>
+    ),
     fit: page.fit.length > 0 && <section className="sp-section sp-fit" key="fit"><h2 className="sp-h2">{t("fit")}</h2><ul>{page.fit.map((x) => <li key={x}>{x}</li>)}</ul></section>,
     reviews: page.reviews.length > 0 && <section className="sp-section" key="reviews"><h2 className="sp-h2">{t("reviews")}</h2><div className="sp-reviews">{page.reviews.map((x) => <blockquote key={x.name + x.text}><p>{x.text}</p><footer>{x.name}</footer></blockquote>)}</div></section>,
     faq: page.faqs.length > 0 && <section className="sp-section sp-faq" key="faq"><h2 className="sp-h2">{t("faq")}</h2><div>{page.faqs.map((f) => <details key={f.id}><summary>{f.q}<Icon name="plus" size={22} /></summary><p>{f.a}</p></details>)}</div></section>,
@@ -157,7 +170,8 @@ export async function ServicePage({ locale, ...props }: PageProps & { locale: Sp
             {consult && <NextTimes locale={locale} />}
             {cta}
             {reviewHref && <a className="sp-link sp-center" href="#offers">{t("offersTitle")}</a>}
-            {!consult && !reviewHref && (page.flow === "SUBSCRIBE" || page.flow === "SCOPE_AND_QUOTE") && <Unsure page={page} t={t} />}
+            {!consult && !reviewHref && (page.flow === "SUBSCRIBE" || page.flow === "SCOPE_AND_QUOTE" || page.callAfterOrder) && <Unsure page={page} t={t} />}
+            {page.host ? <p className="sp-host-mini"><Image src={page.host.image} alt="" width={96} height={96} /><span>{t("hostShort")}</span></p> : page.callAfterOrder && offer && !offer.payNow && <p className="sp-fine">{t("orderHint")}</p>}
             {page.note && <p className="sp-fine">{page.note}</p>}
           </div>
           {page.hero && page.sections.includes("work") && gallery}
@@ -193,9 +207,27 @@ function Summary({ o, page, t, many }: { o: Offer; page: ServicePageData; t: T; 
   );
 }
 
+/** Who does what, and what our part costs: the packages the questions of this page point to. */
+function Roles({ page, roles, t, lead }: { page: ServicePageData; roles: NonNullable<ServicePageData["roles"]>; t: T; lead?: "gross" | "net" }) {
+  const named = new Set(page.scope.flatMap((s) => s.options.flatMap((o) => o.offer ?? [])));
+  return (
+    <OfferSeen className="sp-section sp-roles">
+      <h2 className="sp-h2">{roles.title}</h2>
+      {roles.text && <p className="sp-sub">{roles.text}</p>}
+      <div className="sp-roles-in">
+        <div><h3>{t("rolesOurs")}</h3><ul className="sp-ticks">{roles.ours.map((x) => <li key={x}><Icon name="check" size={20} />{x}</li>)}</ul></div>
+        <div data-yours><h3>{t("rolesYours")}</h3><ul className="sp-dots">{roles.yours.map((x) => <li key={x}>{x}</li>)}</ul></div>
+        {page.offers.filter((o) => named.has(o.alias)).map((o) => (
+          <div key={o.alias} className="sp-roles-price"><p><b>{o.name}</b><small>{o.summary}</small></p><PriceDisplay o={lead ? { ...o, lead } : o} t={t} locale={page.locale} /></div>
+        ))}
+      </div>
+    </OfferSeen>
+  );
+}
+
 /** The way out for somebody who cannot choose a package alone: the calendar of the free consultation. */
 function Unsure({ page, t }: { page: ServicePageData; t: T }) {
-  return <p className="sp-unsure">{t("unsure")} <a className="sp-link" href={`${spPath(page.locale, "beratung")}?from=${page.slug}`}>{t("talkFree")}</a></p>;
+  return <p className="sp-unsure">{t(page.callAfterOrder ? "askFirst" : "unsure")} <a className="sp-link" href={`${spPath(page.locale, "beratung")}?from=${page.slug}`}>{t("talkFree")}</a></p>;
 }
 
 function Offers({ page, t }: { page: ServicePageData; t: T }) {

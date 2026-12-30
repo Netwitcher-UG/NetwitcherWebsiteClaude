@@ -3,7 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import { BrandStar, BrandWordmark } from "@/components/brand/Logo";
 import type { ServicePageData, SpLocale } from "@/lib/service-pages";
 import { rate } from "@/lib/service-text";
-import { GroupOnly, GroupSwitch, PlaceOnly } from "./flow";
+import { PlaceOnly } from "./flow";
 import { Icon, Play } from "./icons";
 import { AutomationDemo, BeforeAfter, BudgetDemo, DeviceDemo, SessionDemo, ShotsDemo, WeekDemo } from "./demos-live";
 
@@ -119,8 +119,7 @@ function Channels({ L }: { L: Say }) {
 }
 
 function TikTok({ page, L }: { page: ServicePageData; L: Say }) {
-  const setup = [L("نجهّز الحساب والمستندات معك", "Konto und Unterlagen mit dir vorbereiten", "Prepare the account and documents with you"), L("نربط المتجر", "Shop verbinden", "Connect the shop"), L("نضيف المنتجات المتفق عليها", "Vereinbarte Produkte anlegen", "Add the agreed products"), L("نسلّمك المتجر وهو جاهز للمراجعة من تيك توك", "Übergabe, sobald TikTok prüfen kann", "Hand over once TikTok can review it")];
-  const manage = [L("نحدّث المنتجات والأسعار", "Produkte und Preise pflegen", "Keep products and prices up to date"), L("نتابع الطلبات", "Bestellungen im Blick behalten", "Keep an eye on orders"), L("نربط الفيديوهات بالمنتجات", "Videos mit Produkten verknüpfen", "Link videos to products"), L("تصلك نظرة شهرية", "Monatlicher Überblick für dich", "A monthly overview for you")];
+  const path = [L("يرى منتجك داخل فيديو", "Er sieht dein Produkt in einem Video", "They see your product in a video"), L("يفتح المنتج مباشرة من الفيديو", "Er öffnet das Produkt direkt im Video", "They open the product right in the video"), L("يشتري داخل TikTok", "Er kauft, ohne TikTok zu verlassen", "They buy without leaving TikTok"), L("يصلك الطلب وتشحنه", "Du bekommst die Bestellung und versendest sie", "You receive the order and ship it")];
   return (
     <div className="sp-tiktok">
       <div className="sp-vertical" aria-hidden="true">
@@ -128,10 +127,7 @@ function TikTok({ page, L }: { page: ServicePageData; L: Say }) {
         <span className="sp-play"><Play size={26} /></span>
         <span className="sp-ui-product"><span className="sp-ui-img"><Image src="/portfolio/frida-eu/shop-02.webp" alt="" fill sizes="60px" /></span><span><b>{L("عطر للبيت", "Raumduft", "Room scent")}</b><small>{L("اشترِ من الفيديو", "Direkt im Video kaufen", "Buy from the video")}</small></span></span>
       </div>
-      <div>
-        <GroupSwitch label={L("تجهيز أو إدارة", "Einrichten oder betreuen", "Set up or manage")} name="sp-demo-group" />
-        {page.groups.map((g) => <GroupOnly key={g.key} when={g.key}><ol className="sp-numbered">{(g.key === "setup" ? setup : manage).map((x) => <li key={x}>{x}</li>)}</ol></GroupOnly>)}
-      </div>
+      <ol className="sp-numbered">{path.map((x) => <li key={x}>{x}</li>)}</ol>
     </div>
   );
 }

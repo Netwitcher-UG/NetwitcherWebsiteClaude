@@ -1,4 +1,4 @@
-import type { Offer, SpLocale } from "./service-pages";
+import type { Offer, Scope, SpLocale } from "./service-pages";
 
 /** Interface wording of the service pages. Everything about a service itself (texts, prices, terms) comes from the Hub. */
 const M = {
@@ -72,6 +72,23 @@ const M = {
   thenMonthly: ["ثم {price} كل شهر إلى أن تلغي الاشتراك.", "Danach {price} jeden Monat, bis du kündigst.", "Then {price} every month until you cancel."],
   minTerm: ["أقل مدة: {n} شهرًا.", "Mindestlaufzeit: {n} Monate.", "Minimum term: {n} months."],
   cancelNotice: ["الإلغاء قبل {n} يومًا من نهاية الشهر.", "Kündigung bis {n} Tage vor Monatsende.", "Cancel up to {n} days before the month ends."],
+  oneQuestion: ["سؤال واحد قبل أن نكمل", "Noch eine Frage", "One question first"],
+  rolesOurs: ["علينا", "Das machen wir", "What we do"],
+  rolesYours: ["عليك", "Das machst du", "What you do"],
+  hostTitle: ["تتحدث مع أنس مباشرة", "Du sprichst direkt mit Anas", "You talk to Anas directly"],
+  hostText: ["بعد إرسال طلبك تختار موعد مكالمة مجانية. يشرح لك أنس كل التفاصيل ويجيب عن أسئلتك قبل أن تدفع أي مبلغ.", "Nach deiner Anfrage wählst du einen Termin für ein kostenloses Gespräch. Anas erklärt dir alles und beantwortet deine Fragen, bevor du etwas bezahlst.", "After your request you pick a time for a free call. Anas explains everything and answers your questions before you pay anything."],
+  hostShort: ["بعد طلبك تتحدث مع أنس في مكالمة مجانية، قبل أن تدفع أي مبلغ.", "Nach der Anfrage sprichst du kostenlos mit Anas, bevor du etwas bezahlst.", "After your request you talk to Anas for free, before you pay anything."],
+  notInTotal: ["ليست ضمن هذا المجموع. نتفق عليها في المكالمة.", "Nicht in dieser Summe. Wir besprechen das im Gespräch.", "Not part of this total. We agree on it in the call."],
+  hostNext: ["أقرب موعد متاح", "Nächster freier Termin", "Next free time"],
+  askFirst: ["لديك سؤال قبل الطلب؟", "Noch eine Frage vor der Anfrage?", "A question before you order?"],
+  callNext: ["بعد الإرسال مباشرة تختار موعد مكالمتك المجانية مع أنس.", "Direkt nach dem Senden wählst du deinen Termin für das kostenlose Gespräch mit Anas.", "Right after sending you pick a time for your free call with Anas."],
+  callTitle: ["اختر موعد مكالمتك مع أنس", "Wähle deinen Termin mit Anas", "Pick your time with Anas"],
+  callText: ["مكالمة مجانية يشرح لك فيها كل التفاصيل ويجيب عن أسئلتك.", "Ein kostenloses Gespräch: Anas erklärt dir alles und beantwortet deine Fragen.", "A free call: Anas explains everything and answers your questions."],
+  callDone: ["موعد مكالمتك مع أنس مؤكد:", "Dein Gespräch mit Anas steht:", "Your call with Anas is booked:"],
+  callAsked: ["وصلنا الموعد الذي اخترته وسنؤكده لك:", "Dein Wunschtermin ist da, wir bestätigen ihn:", "We have the time you picked and will confirm it:"],
+  callManage: ["عرض الموعد أو تعديله", "Termin ansehen oder ändern", "View or change the appointment"],
+  oCALLtext: ["بقيت خطوة واحدة: اختر موعد مكالمتك المجانية مع أنس. لا يوجد أي مبلغ للدفع الآن.", "Ein Schritt fehlt noch: Wähle deinen Termin für das kostenlose Gespräch mit Anas. Jetzt ist nichts zu bezahlen.", "One step left: pick a time for your free call with Anas. There is nothing to pay now."],
+  oCALLEDtext: ["نراجع طلبك، ونتحدث عن كل التفاصيل في المكالمة. لا يوجد أي مبلغ للدفع الآن.", "Wir prüfen deine Anfrage und besprechen alles im Gespräch. Jetzt ist nichts zu bezahlen.", "We review your request and go through everything on the call. There is nothing to pay now."],
   unsure: ["لست متأكدًا مما يناسبك؟", "Unsicher, was zu dir passt?", "Not sure what fits?"],
   talkFree: ["احجز استشارة مجانية", "Kostenlos beraten lassen", "Book a free call"],
   yourTime: ["موعدك", "Dein Termin", "Your time"],
@@ -415,6 +432,8 @@ export const isCalendar = (o: Pick<Offer, "flow">) => o.flow === "BOOK_AND_PAY" 
 export const leadOf = (o: Pick<Offer, "payNow" | "lead">): "gross" | "net" => o.lead ?? (o.payNow ? "gross" : "net");
 /** The approved sentence about revision rounds, from the offer's own number. */
 export const revisionsLine = (o: Pick<Offer, "revisions">, locale: SpLocale): string | null => (o.revisions ? spText(locale)(o.revisions === 1 ? "revisionsOne" : "revisionsMany", { n: o.revisions }) : null);
+/** Whether an order of this offer asks the question. */
+export const asksScope = (s: Pick<Scope, "groups">, o: Pick<Offer, "group"> | null, quote: boolean) => (s.groups?.length ? Boolean(o?.group && s.groups.includes(o.group)) : quote);
 export const isQuote = (o: Pick<Offer, "flow" | "priceMode">) => o.flow === "SCOPE_AND_QUOTE" || o.priceMode !== "FIXED";
 
 const num = (n: number, locale: SpLocale) => n.toLocaleString(locale === "en" ? "en-GB" : "de-DE", { maximumFractionDigits: 1 });

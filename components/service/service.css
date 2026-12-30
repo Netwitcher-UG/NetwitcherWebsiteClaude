@@ -675,3 +675,36 @@ html[data-consent-open] .sp-wa, html[data-consent-open] .sp-sticky { display: no
 /* The compared value never stands without its name, also in the one-line summary on a phone. */
 .bk-sum-bar strong { max-inline-size: 56%; }
 .bk-sum-bar .bk-was s { display: inline; font: inherit; }
+
+/* Who takes the call: portrait first on a phone, beside the text on a wide screen. */
+.sp-host > div { display: grid; gap: 16px; align-content: center; justify-items: start; }
+.sp-host-pic { position: relative; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--nw-r-card); }
+.sp-host-pic img { object-fit: cover; object-position: 50% 25%; }
+.sp-host-next { min-height: 28px; display: flex; gap: 10px; align-items: center; color: var(--navy); }
+.sp-host-next svg { color: var(--violet); flex: none; }
+@media (min-width: 768px) { .sp-host { grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: center; } }
+
+/* Who does what: two lists side by side, one line with the price below. */
+.sp-roles-in { display: grid; gap: 28px; padding: 24px 20px; border-radius: var(--nw-r-card); background: var(--nw-card); box-shadow: 0 0 0 1px var(--line); }
+.sp-roles h3 { margin-bottom: 12px; font: 700 19px/1.35 var(--nw-head); color: var(--navy); }
+.sp-roles-in > [data-yours] { padding-top: 24px; border-top: 1px solid var(--hair); }
+.sp-dots { display: grid; gap: 10px; }
+.sp-dots li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; }
+.sp-dots li::before { content: ""; width: 8px; height: 8px; margin: .55em 7px 0; border-radius: 50%; background: var(--nw-edge); }
+.sp-roles-price { display: grid; gap: 10px; padding-top: 20px; border-top: 1px solid var(--hair); }
+.sp-roles-price b { display: block; font: 700 19px/1.35 var(--nw-head); color: var(--navy); }
+.sp-roles-price small { font-size: 16px; }
+.bk-ask legend { margin-bottom: 14px; }
+.bk-ask .bk-ask-what { color: var(--navy); font-weight: 700; }
+.bk-ask .bk-offer .nw-price { grid-column: 2; justify-items: start; text-align: start; }
+.bk-ask .bk-offer .nw-price-main { justify-content: flex-start; }
+@media (min-width: 1024px) { .bk[data-step="choose"][data-single] .bk-sum { display: block; } }
+.sp-call[data-booked] { background: var(--fill); }
+.sp-host-mini { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--ink); font-size: 16px; line-height: 1.45; }
+.sp-host-mini img { flex: none; width: 48px; height: 48px; border-radius: 50%; object-fit: cover; object-position: 50% 22%; }
+@media (max-width: 767px) { .sp-call[data-picked] > .sp-cta { position: sticky; bottom: 14px; z-index: 2; } }
+@media (min-width: 768px) {
+  .sp-roles-in { grid-template-columns: 1fr 1fr; gap: 32px 48px; padding: 36px; }
+  .sp-roles-in > [data-yours] { padding-top: 0; border-top: 0; }
+  .sp-roles-price { grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; padding-top: 28px; }
+}
