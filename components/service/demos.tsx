@@ -23,7 +23,7 @@ export function Demo({ page }: { page: ServicePageData }) {
     case "shots": return <ShotsDemo locale={page.locale} />;
     case "before_after": return <BeforeAfter locale={page.locale} src={page.hero?.image ?? posters[0]?.poster ?? ""} />;
     case "week_plan": return <WeekDemo locale={page.locale} posters={posters.map((p) => ({ src: p.poster!, alt: p.alt }))} />;
-    case "budget": return perPlace(page, (offers) => <BudgetDemo locale={page.locale} offers={offers.filter((o) => o.pricing && o.monthly).map((o) => ({ alias: o.alias, name: o.name, net: Number(o.pricing!.net), tax: Number(o.pricing!.tax), rate: rate(o.pricing!.taxRatePercent), currency: o.pricing!.currency }))} />);
+    case "budget": return perPlace(page, (offers) => <BudgetDemo locale={page.locale} offers={offers.filter((o) => o.pricing && o.monthly).map((o) => ({ alias: o.alias, name: o.name, net: Number(o.pricing!.net), rate: rate(o.pricing!.taxRatePercent), currency: o.pricing!.currency }))} />);
     case "web_project": return page.hero ? <DeviceDemo locale={page.locale} src={page.hero.image} alt={page.hero.alt} /> : null;
     case "automation": return <AutomationDemo locale={page.locale} />;
     case "episode": return <Episode page={page} L={L} />;

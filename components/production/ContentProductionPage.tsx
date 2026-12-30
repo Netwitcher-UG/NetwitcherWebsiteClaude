@@ -131,7 +131,7 @@ export async function ContentProductionPage({ locale }: { locale: Locale }) {
     areaServed: "Berlin",
     // Offers only from published Hub packages; never invented.
     ...(hub && hub.packages.length > 0
-      ? { offers: hub.packages.map((p) => ({ "@type": "Offer", name: p.name[locale] ?? p.name.de, price: p.pricing.gross, priceCurrency: p.pricing.currency })) }
+      ? { offers: hub.packages.map((p) => ({ "@type": "Offer", name: p.name[locale] ?? p.name.de, price: p.pricing.net, priceCurrency: p.pricing.currency, priceSpecification: { "@type": "PriceSpecification", price: p.pricing.net, priceCurrency: p.pricing.currency, valueAddedTaxIncluded: false } })) }
       : {}),
   };
   const faqLd = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) };

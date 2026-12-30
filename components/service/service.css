@@ -212,6 +212,9 @@ button:hover > .sp-play { background: #fff; transform: scale(1.06); }
 @keyframes bk-in { from { opacity: 0; transform: translateY(8px); } }
 .bk-call { font-size: 16px; }
 .bk-hint { display: block; color: var(--soft); font-size: 14.5px; line-height: 1.45; text-align: center; }
+.bk .bk-vat { margin-bottom: 12px; }
+.bk .bk-ask .bk-vat { margin: 12px 0 0; }
+.bk .bk-vat:empty { display: none; }
 
 .bk-offers { display: grid; gap: 12px; animation: bk-in var(--nw-t-control) var(--nw-out); }
 .bk-offer { border-radius: var(--nw-r-inner); background: var(--nw-card); box-shadow: 0 0 0 1px var(--line); transition: box-shadow var(--nw-t-control) ease; }

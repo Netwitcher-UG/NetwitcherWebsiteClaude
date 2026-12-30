@@ -251,7 +251,7 @@ export function OrderPage(props: Props) {
     <Frame kicker={t("yourOrderPage")} title={t(title)} text={text ? t(text) : undefined} good={paid}>
       <dl className="sp-facts" aria-live="polite">
         <div><dt>{o.service}</dt><dd>{o.package}</dd></div>
-        {offer && <div><dt>{t(o.monthly ? "perMonth" : "total")}</dt><dd>{p(offer.gross)} <small>({t("netLine")} {p(offer.net)}, {t("vatLine", { rate: rate(offer.taxRatePercent) })})</small></dd></div>}
+        {offer && <div><dt>{t(o.monthly ? "perMonth" : "total")}</dt><dd>{p(offer.gross)} <small>({t("netLine")} {p(offer.net)}{locale === "ar" ? "، " : ", "}{t("vatLine", { rate: rate(offer.taxRatePercent) })})</small></dd></div>}
         <div><dt>{t("reference")}</dt><dd><bdi dir="ltr">{o.reference}</bdi></dd></div>
       </dl>
       {message && <p className={message.bad ? "sp-error" : "sp-notice"} role={message.bad ? "alert" : "status"}>{message.text}</p>}
