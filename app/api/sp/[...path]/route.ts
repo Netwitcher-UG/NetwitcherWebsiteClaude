@@ -86,7 +86,7 @@ export async function GET(request: NextRequest, { params }: Ctx) {
     const preview = p.get("preview");
     return relay(await spHub(`service-pages/${id}/availability`, { ip, query: new URLSearchParams({ package: p.get("package") ?? "", from, to, extras, ...(preview ? { preview } : {}) }) }));
   }
-  if ((kind === "booking" || kind === "order") && TOKEN.test(id ?? "")) return relay(await spHub(`${kind}s/${id}`, { ip, query: new URLSearchParams({ locale: localeOf(p.get("locale")), ...range }) }));
+  if ((kind === "booking" || kind === "order") && TOKEN.test(id ?? "")) return relay(await spHub(`${kind}s/${id}`, { ip, query: new URLSearchParams({ locale: localeOf(p.get("locale")), ...range, ...(kind === "order" && p.get("for") === "call" ? { for: "call" } : {}) }) }));
   return missing();
 }
 
@@ -143,7 +143,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     const pay = { action: "pay", successUrl: `${page}?paid=1`, cancelUrl: page };
     if (b.action === "pay") return relay(await spHub(`${kind === "booking" ? "bookings" : "orders"}/${id}`, { method: "POST", ip, json: pay }));
     if (kind === "booking") return b.action === "cancel" || b.action === "reschedule" ? relay(await spHub(`bookings/${id}`, { method: "POST", ip, json: { action: b.action, start: b.start } })) : bad();
-    const change = b.action === "intake" ? { action: "intake", answers: b.answers, complete: b.complete === true } : b.action === "quote" ? { action: "quote", accept: b.accept === true, expectedGross } : b.action === "shoot" ? { action: "shoot", start: b.start } : null;
+    const change = b.action === "intake" ? { action: "intake", answers: b.answers, complete: b.complete === true } : b.action === "quote" ? { action: "quote", accept: b.accept === true, expectedGross } : b.action === "shoot" ? { action: "shoot", start: b.start } : b.action === "call" ? { action: "call", start: b.start, meetingType: b.meetingType === "PHONE" ? "PHONE" : "MEET", phone: str(b.phone, 40) } : null;
     return change ? relay(await spHub(`orders/${id}`, { method: "POST", ip, json: change })) : bad();
   }
   return missing();

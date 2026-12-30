@@ -36,17 +36,18 @@ export type CampaignData = {
   mode: "pay" | "request" | "free"; ended: EndedOffer; available: boolean;
 };
 export type GalleryItem = { id: string; kind: "video" | "image"; src: string; poster: string | null; alt: string; caption: string };
-export type Scope = { id: string; label: string; multiple: boolean; options: { value: string; label: string }[] };
+/** A question before sending. `groups`: asked for offers of these groups; without them only before a quote. `offer`: the package whose price stands next to the answer. All three are missing from an older Hub. */
+export type Scope = { id: string; label: string; multiple: boolean; groups?: string[]; options: { value: string; label: string; text?: string; offer?: string | null }[] };
 export type Extra = { id: string; name: string; minutes: number; pricing: Pricing | null };
 export type Experiment = { key: string; variants: { key: string; headline: string | null; highlight: string | null; subhead: string | null; agendaFirst: boolean }[] };
-export type SectionKey = "work" | "demo" | "offers" | "included" | "steps" | "fit" | "reviews" | "faq" | "closing";
+export type SectionKey = "work" | "demo" | "offers" | "included" | "roles" | "steps" | "fit" | "reviews" | "host" | "faq" | "closing";
 export type ServicePageData = {
   slug: string; family: "A" | "B" | "C" | "D" | "E"; flow: Flow; locale: SpLocale; locales: SpLocale[]; industry: string; industries: string[]; version: number | null; preview: boolean;
   name: string; kicker: string; headline: string; highlight: string; subhead: string; cta: string; note: string; groups: { key: string; label: string; cta: string }[];
   /** `frames` per device since the picture editor; an older Hub sends `focus` alone. */
   hero: { image: string; video: string | null; alt: string; chip: string; focus: string | null; frames?: unknown } | null; galleryTitle: string; gallery: GalleryItem[];
   demo: string; demoTitle: string; demoNote: string; sections: SectionKey[]; included: string[]; excluded: string[]; steps: { title: string; text: string }[]; fit: string[]; faqs: { id: string; q: string; a: string }[];
-  reviews: { id?: string; name: string; text: string; source?: string }[]; extras: Extra[]; scope: Scope[]; allowFiles: boolean; closingTitle: string; closingText: string; seoTitle: string; seoDescription: string; shareImage: string | null;
+  reviews: { id?: string; name: string; text: string; source?: string }[]; extras: Extra[]; scope: Scope[]; /** Who does what. Missing from an older Hub. */ roles?: { title: string; text: string; ours: string[]; yours: string[] } | null; /** The order page offers a time for the free call. */ callAfterOrder?: boolean; /** Who takes that call: photo and offer of the consultation page. */ host?: { slug: string; alias: string; minutes: number | null; image: string; alt: string } | null; allowFiles: boolean; closingTitle: string; closingText: string; seoTitle: string; seoDescription: string; shareImage: string | null;
   offers: Offer[]; booking: { bookable: boolean; locationType: "STUDIO" | "CUSTOMER_SITE" | "ONLINE"; allowPhone: boolean; defaultDurationMinutes: number; selfServiceHours: number | null } | null; experiments: Experiment[];
   locations: Place[]; sameBudget: SameBudget[]; endedOffer: EndedOffer;
 };

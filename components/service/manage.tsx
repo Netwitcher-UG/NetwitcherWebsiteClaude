@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { spPath } from "@/lib/service-path";
+import { spPath, spPrefix } from "@/lib/service-path";
 import type { Pricing, SpLocale } from "@/lib/service-pages";
 import { failureOf, moneyOf } from "@/lib/booking-rules";
 import { dateLong, dateNumeric, dayLong, dayNumeric, momentOf, payWindowOf, price, rate, spText, timeOf, type T, type TextKey } from "@/lib/service-text";
 import { site, visitAddress, whatsappHref } from "@/lib/site";
-import { Field } from "./details";
+import { Field, Radios } from "./details";
 import { Icon } from "./icons";
 import { SlotPicker, type SlotAnswer } from "./slots";
 
@@ -16,6 +16,8 @@ type Order = {
   reference: string; kind: "ORDER" | "SUBSCRIPTION" | "QUOTE"; status: string; fulfillment: string; isTest: boolean; slug: string; firstName: string; service: string; package: string; monthly: boolean; pricing: Pricing | null;
   quote: (Pricing & { note: string; validUntil: string }) | null; amountDue: string; currency: string; payable: boolean; intake: { id: string; label: string; long: boolean; required: boolean }[]; answers: Record<string, string>; intakeCompleted: boolean; allowFiles: boolean; files: { name: string; sizeBytes: number }[];
   subscription: { status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; credits: { unit: string; total: number; left: number }[] } | null; conversion: Conversion; shoot: { alias: string } | null;
+  /** The free call that belongs to this order. Null: not offered here; missing from an older Hub. */
+  call?: { booked: { startsAt: string; confirmed: boolean; meetingType: string | null; token: string } | null; allowPhone: boolean; hasPhone: boolean; minutes: number | null } | null;
 };
 type Answer = { ok: boolean; error?: string; retryable?: boolean; url?: string; startsAt?: string; file?: unknown };
 type Props = { token: string; locale: SpLocale };
@@ -237,7 +239,7 @@ export function OrderPage(props: Props) {
     closed ? ["oCLOSED", null]
     : back && !paid && o.payable ? ["sCHECK", returned ? "sCHECKtext" : "checkLong"]
     : paid ? ["oPAID", o.intake.length && !o.intakeCompleted ? "oPAIDtext" : "oREADYtext"]
-    : o.status === "QUOTE_REQUESTED" ? ["oQUOTE", "oQUOTEtext"]
+    : o.status === "QUOTE_REQUESTED" ? ["oQUOTE", o.call ? (o.call.booked ? "oCALLEDtext" : "oCALLtext") : "oQUOTEtext"]
     : o.status === "QUOTE_SENT" ? ["oOFFER", "oOFFERtext"]
     : o.status === "QUOTE_ACCEPTED" ? ["oACCEPTED", o.payable ? "oPENDINGtext" : "oREADYtext"]
     : o.status === "QUOTE_DECLINED" ? ["oDECLINED", "oDECLINEDtext"]
@@ -263,7 +265,8 @@ export function OrderPage(props: Props) {
       {closed && back && <><p className="sp-notice">{t("paidAsk")}</p><a className="sp-second" href={whatsappHref(o.reference)} target="_blank" rel="noopener noreferrer">{t("whatsapp")}</a></>}
       {back && !paid && !closed && o.payable && !returned && <a className="sp-second" href={whatsappHref(o.reference)} target="_blank" rel="noopener noreferrer">{t("whatsapp")}</a>}
       {o.payable && !back && !closed && o.status !== "QUOTE_SENT" && <><button type="button" className="sp-cta" disabled={busy} onClick={() => void act({ action: "pay" }, null)}><Icon name="lock" size={22} /><span>{t("payNow", { price: price(o.amountDue, o.currency, locale) })}</span></button><p className="sp-fine">{t("stripe")}</p></>}
-      {o.status === "QUOTE_REQUESTED" && <a className="sp-cta" href={`${spPath(locale, "beratung")}?from=${o.slug}`}><Icon name="calendar" size={22} /><span>{t("bookCall")}</span></a>}
+      {o.call && <Call token={token} locale={locale} call={o.call} done={load} />}
+      {o.status === "QUOTE_REQUESTED" && !o.call && <a className="sp-cta" href={`${spPath(locale, "beratung")}?from=${o.slug}`}><Icon name="calendar" size={22} /><span>{t("bookCall")}</span></a>}
       {o.subscription && paid && <Subscription s={o.subscription} t={t} locale={locale} />}
       {o.shoot && <Shoot token={token} locale={locale} left={o.subscription?.credits.find((c) => c.unit === "shoots")?.left ?? 0} done={() => void load()} />}
       {paid && (o.intake.length > 0 || o.allowFiles) && <Intake key={String(o.intakeCompleted)} o={o} token={token} locale={locale} save={(answers, complete) => act({ action: "intake", answers, complete }, complete ? null : "intakeSaved")} busy={busy} reload={load} />}
@@ -277,6 +280,48 @@ function Subscription({ s, t, locale }: { s: NonNullable<Order["subscription"]>;
       {s.credits.length > 0 && <><h2 className="sp-h3">{t("credits")}</h2><ul className="sp-credits">{s.credits.map((c) => <li key={c.unit}><b>{t(c.unit as TextKey)}</b><progress max={c.total} value={c.left} aria-label={t(c.unit as TextKey)} /><span>{t("creditLine", { left: c.left, total: c.total })}</span></li>)}</ul></>}
       {s.currentPeriodEnd && <p>{t(s.cancelAtPeriodEnd ? "ends" : "renews", { date: dateLong(s.currentPeriodEnd, locale) })}</p>}
       <p className="sp-fine sp-start">{t("subCancel")} <a className="sp-link" href={`mailto:${site.email}`}>{site.email}</a></p>
+    </section>
+  );
+}
+
+/** A time for the free call, right on the order's page: name and email are already known, one tap books it. */
+function Call({ token, locale, call, done }: { token: string; locale: SpLocale; call: NonNullable<Order["call"]>; done: () => Promise<unknown> }) {
+  const t = useMemo(() => spText(locale), [locale]);
+  const [start, setStart] = useState<string | null>(null);
+  const [byPhone, setByPhone] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [error, setError] = useState<{ phone?: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [round, setRound] = useState(0);
+  const slots = useCallback(async (from: string, to: string, signal: AbortSignal) => (await (await fetch(`/api/sp/order/${token}?from=${from}&to=${to}&for=call`, { signal, cache: "no-store" })).json()) as SlotAnswer, [token]);
+  if (call.booked)
+    return (
+      <section className="sp-panel sp-call" data-booked role="status">
+        <p><b>{t(call.booked.confirmed ? "callDone" : "callAsked")}</b><br />{dayLong(call.booked.startsAt, locale)} <bdi dir="ltr">{timeOf(call.booked.startsAt)}</bdi> <small>({t("berlinTime")})</small><br />{t(call.booked.meetingType === "PHONE" ? "byPhone" : "meet")}</p>
+        <a className="sp-second" href={`${spPrefix(locale)}/termin/${call.booked.token}`}>{t("callManage")}</a>
+      </section>
+    );
+  const askPhone = byPhone && !call.hasPhone;
+  const book = async () => {
+    if (askPhone && !/^[+0-9 ()/.-]{6,40}$/.test(phone.trim())) return setError({ phone: true, text: t("ePhone") });
+    setBusy(true);
+    setError(null);
+    const r = await post(`order-change/${token}`, { action: "call", start, meetingType: byPhone ? "PHONE" : "MEET", phone: askPhone ? phone.trim() : undefined, locale });
+    if (r.ok) await done();
+    else {
+      setError({ text: errorText(t, r) });
+      if (r.error === "slot_taken") { setStart(null); setRound((n) => n + 1); }
+    }
+    setBusy(false);
+  };
+  return (
+    <section className="sp-panel sp-call" data-picked={start ? true : undefined} data-testid="order-call">
+      <SlotPicker load={slots} loadKey={`call|${round}`} value={start} onChange={(s) => { setStart(s); setError(null); }} locale={locale} t={t} title={t("callTitle")} intro={t("callText")} minutes={call.minutes} />
+      {start && call.allowPhone && <Radios legend={t("meetingHow")} name="call-how" value={byPhone ? "PHONE" : "MEET"} onChange={(x) => setByPhone(x === "PHONE")} options={[["MEET", t("meet"), "video"], ["PHONE", t("byPhone"), "phone"]]} />}
+      {start && askPhone && <Field label={t("phone")} error={error?.phone ? error.text : undefined}><input type="tel" inputMode="tel" autoComplete="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>}
+      {error && !error.phone && <p className="sp-error" role="alert">{error.text}</p>}
+      <button type="button" className="sp-cta" disabled={!start || busy} onClick={() => void book()}><Icon name="calendar" size={22} /><span>{t(busy ? "sending" : "bookFree")}</span></button>
+      <p className="sp-fine">{t("freeHint")}</p>
     </section>
   );
 }

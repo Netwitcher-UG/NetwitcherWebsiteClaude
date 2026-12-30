@@ -21,9 +21,9 @@ const monthEnd = (month: string) => { const d = new Date(`${shift(month, 1)}T12:
  * arrow keys, screen readers and touch work as everywhere else. A slow answer for
  * an earlier choice is thrown away, and no time is ever picked for the visitor.
  */
-export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, onMode, onEmpty, onLoaded, onDay, heading, notice, minutes }: {
+export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, onMode, onEmpty, onLoaded, onDay, heading, notice, minutes, intro }: {
   load: (from: string, to: string, signal: AbortSignal) => Promise<SlotAnswer>; loadKey: string; value: string | null; onChange: (start: string | null, dropped?: boolean) => void; locale: SpLocale; t: T; title: string;
-  onMode?: (mode: "INSTANT" | "REQUEST") => void; onEmpty?: () => void; onLoaded?: () => void; /** Somebody picked a day themselves. */ onDay?: () => void; heading?: RefObject<HTMLHeadingElement | null>; notice?: string | null; /** Length of the chosen offer, shown with the times. */ minutes?: number | null;
+  onMode?: (mode: "INSTANT" | "REQUEST") => void; onEmpty?: () => void; onLoaded?: () => void; /** Somebody picked a day themselves. */ onDay?: () => void; heading?: RefObject<HTMLHeadingElement | null>; notice?: string | null; /** Length of the chosen offer, shown with the times. */ minutes?: number | null; /** A sentence under the title. */ intro?: string;
 }) {
   // Appointments happen in Berlin, so that is where the clock starts. The change is only for reading.
   const [zone, setZone] = useState(BERLIN);
@@ -97,6 +97,7 @@ export function SlotPicker({ load, loadKey, value, onChange, locale, t, title, o
   return (
     <section className="sp-slots" aria-busy={busy}>
       {heading ? <h1 className="sp-h2" tabIndex={-1} ref={heading}>{title}</h1> : <h2 className="sp-h2">{title}</h2>}
+      {intro && <p>{intro}</p>}
       <div className="sp-when">
         {minutes ? <p>{t("shootLength", { d: duration(minutes, locale) })}</p> : null}
         <label>

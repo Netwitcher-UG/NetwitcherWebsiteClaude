@@ -164,6 +164,21 @@ export function NextTimes({ locale }: { locale: SpLocale }) {
   );
 }
 
+/** The next free time of the consultation, as plain text. Nothing is shown while there is none. */
+export function HostTime({ slug, alias, locale }: { slug: string; alias: string; locale: SpLocale }) {
+  const t = spText(locale);
+  const [start, setStart] = useState<string | null>(null);
+  useEffect(() => {
+    const abort = new AbortController();
+    const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    fetch(`/api/sp/availability/${slug}?${new URLSearchParams({ package: alias, from: day(0), to: day(14), extras: "" })}`, { signal: abort.signal, cache: "no-store" })
+      .then((r) => r.json() as Promise<SlotAnswer>)
+      .then((r) => setStart((r.slots?.[0] ?? r.alternatives?.[0])?.start ?? null), () => {});
+    return () => abort.abort();
+  }, [slug, alias]);
+  return <p className="sp-host-next" data-ready={start ? true : undefined}>{start && <><Icon name="calendar" size={20} /><span>{t("hostNext")}: <b>{dayLong(start, locale)}</b> <bdi dir="ltr">{timeOf(start)}</bdi></span></>}</p>;
+}
+
 export function WhatsAppButton({ href, label }: { href: string; label: string }) {
   const [wait, setWait] = useState(true);
   useEffect(() => {

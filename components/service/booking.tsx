@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Offer, SpLocale } from "@/lib/service-pages";
-import { dateNumeric, dayLong, isCalendar, isQuote, leadOf, offerFacts, offerNote, price, revisionsLine, spText, timeOf, type T } from "@/lib/service-text";
+import type { Offer, Scope, SpLocale } from "@/lib/service-pages";
+import { asksScope, dateNumeric, dayLong, isCalendar, isQuote, leadOf, offerFacts, offerNote, price, revisionsLine, spText, timeOf, type T } from "@/lib/service-text";
 import { billingOf, Details, Review, problemsOf, type Errors, type Sale, type When } from "./details";
 import { offersFor, PlaceSwitch, useFlow, type Mode } from "./flow";
 import { Icon } from "./icons";
@@ -43,6 +43,10 @@ export function FlowView() {
   const quote = offer ? isQuote(offer) && !calendar : page.flow === "SCOPE_AND_QUOTE";
   // The Hub takes these without payment: a price to check, no online payment yet, or a calendar it could not read.
   const request = !free && !quote && Boolean(offer && (offer.needsReview || !offer.payNow || (calendar && (offer.priceMode !== "FIXED" || slotMode === "REQUEST"))));
+  // The questions this order asks: before a quote, or because the page asks them for this group of offers.
+  const asked = page.scope.filter((s) => asksScope(s, offer, quote));
+  // One offer and a question about it: the step is the question, not a choice between one thing.
+  const single = offers.length === 1 && offer !== null && asked.length > 0 && page.locations.length < 2;
   const total = offer ? totalOf(offer, chosenExtras.map((e) => e.pricing!)) : null;
   const pays = Boolean(offer && total && !free && !quote && !request);
   const sale: Sale = pays ? "pay" : free ? "free" : quote ? "quote" : "request";
@@ -115,7 +119,7 @@ export function FlowView() {
   const next = () => {
     if (step === "choose") {
       if (!offer) return fail("package", t("pickPackage"));
-      const open = quote ? page.scope.find((s) => !scope[s.id]?.length) : undefined;
+      const open = asked.find((s) => !scope[s.id]?.length);
       if (open) return fail(`scope-${open.id}`, t("pickScope"));
     }
     if (step === "time" && !choice.start) return fail("time", t("pickTime"));
@@ -149,7 +153,7 @@ export function FlowView() {
   const shared = offer && { offer, sale, form, setForm, errors, setErrors, heading, onSite, canPhone, total, extras: chosenExtras.map((e) => ({ id: e.id, name: e.name })), onSlotTaken: taken };
 
   return (
-    <div className="bk" data-step={step} data-free={free || undefined} data-testid="booking">
+    <div className="bk" data-step={step} data-single={single || undefined} data-free={free || undefined} data-testid="booking">
       {step === "callback"
         ? <button type="button" className="sp-link bk-return" onClick={f.back}><Icon name="chevron" size={18} className="sp-back" />{t("back")}</button>
         : <Progress steps={steps} at={at} t={t} go={f.go} />}
@@ -167,21 +171,23 @@ export function FlowView() {
         <div className="bk-main" key={step}>
           {step === "choose" && (
             <>
-              <h1 className="sp-h2" tabIndex={-1} ref={heading}>{t(quote ? "chooseProject" : "choosePackage")}</h1>
+              <h1 className="sp-h2" tabIndex={-1} ref={heading}>{t(single ? "oneQuestion" : quote ? "chooseProject" : "choosePackage")}</h1>
               {f.linkNotice && <p className="sp-notice" role="status">{t(f.linkNotice === "gone" ? "linkGone" : "noMonthly")}</p>}
               <PlaceSwitch legend={t("place")} labels={{ STUDIO: t("placeSTUDIO"), CUSTOMER_SITE: t("placeCUSTOMER_SITE") }} name="sp-flow-place" />
-              {page.groups.length > 0 && (
+              {page.groups.length > 0 && !single && (
                 <fieldset className="sp-switch">
                   <legend className="sr">{t("choosePackage")}</legend>
                   {page.groups.map((g) => <label key={g.key}><input type="radio" name="sp-flow-group" checked={group === g.key} onChange={() => setGroup(g.key)} /><span>{g.label}</span></label>)}
                 </fieldset>
               )}
-              <fieldset id="sp-package" className="sp-plain">
+              {!single && <fieldset id="sp-package" className="sp-plain">
                 <legend className="sr">{t("choosePackage")}</legend>
                 <div className="bk-offers" key={`${f.place}-${group}`}>{offers.map((o) => <OfferOption key={o.alias} o={o} on={o.alias === choice.alias} pick={() => chooseOffer(o.alias)} t={t} locale={locale} />)}</div>
                 {error("package")}
-              </fieldset>
-              {quote && page.scope.map((s) => (
+              </fieldset>}
+              {asked.map((s) => s.options.some((o) => o.text || o.offer) ? (
+                <ScopeCards key={s.id} s={s} value={scope[s.id]} pick={(v) => toggleScope(s.id, v, s.multiple)} offers={page.offers} lead={offer ? leadOf(offer) : undefined} t={t} locale={locale}>{error(`scope-${s.id}`)}</ScopeCards>
+              ) : (
                 <fieldset key={s.id} id={`sp-scope-${s.id}`} className="sp-scope">
                   <legend>{s.label}{s.multiple && <small>{t("multiple")}</small>}</legend>
                   <div>{s.options.map((o) => <label key={o.value} className="sp-chip"><input type={s.multiple ? "checkbox" : "radio"} name={`scope-${s.id}`} checked={scope[s.id]?.includes(o.value) ?? false} onChange={() => toggleScope(s.id, o.value, s.multiple)} /><span>{o.label}</span></label>)}</div>
@@ -221,7 +227,7 @@ export function FlowView() {
               {step === "time" && when ? (
                 <p aria-live="polite"><b>{when.day}</b><bdi dir="ltr">{when.from}{when.to ? ` – ${when.to}` : ""}</bdi></p>
               ) : step === "choose" && offer && total && !free && !quote ? (
-                <p><b>{offer.name}</b><span><bdi dir="ltr">{price(total.net, offer.pricing!.currency, locale)}</bdi> {t("net")}</span></p>
+                <p><b>{offer.name}</b><span><bdi dir="ltr">{price(leadOf(offer) === "gross" ? total.gross : total.net, offer.pricing!.currency, locale)}</bdi> {leadOf(offer) === "gross" ? t("grossIncl", { rate: Number(offer.pricing!.taxRatePercent) }) : t("net")}</span></p>
               ) : null}
               <button type="button" className="sp-cta" onClick={next}><span>{t(step === "choose" && calendar ? "toTime" : "toDetails")}</span><Icon name="chevron" size={20} className="sp-fwd" /></button>
             </div>
@@ -266,6 +272,31 @@ function OfferOption({ o, on, pick, t, locale }: { o: Offer; on: boolean; pick: 
         </details>
       )}
     </div>
+  );
+}
+
+/** A question whose answers need a sentence or a price: one card per answer, nothing chosen beforehand. */
+function ScopeCards({ s, value = [], pick, offers, lead, t, locale, children }: { s: Scope; value?: string[]; pick: (v: string) => void; offers: Offer[]; /** Prices next to each other are always on the same basis. */ lead?: "gross" | "net"; t: T; locale: SpLocale; children: ReactNode }) {
+  return (
+    <fieldset id={`sp-scope-${s.id}`} className="sp-plain bk-ask">
+      <legend className="sp-h3">{s.label}{s.multiple && <small>{t("multiple")}</small>}</legend>
+      <div className="bk-offers">
+        {s.options.map((o) => {
+          const offer = offers.find((x) => x.alias === o.offer);
+          return (
+            <div key={o.value} className="bk-offer" data-on={value.includes(o.value) || undefined}>
+              <label>
+                <input type={s.multiple ? "checkbox" : "radio"} name={`scope-${s.id}`} checked={value.includes(o.value)} onChange={() => pick(o.value)} />
+                <i aria-hidden="true"><Icon name="check" size={16} /></i>
+                <span className="bk-offer-text"><b>{o.label}</b>{offer && <small className="bk-ask-what">{offer.summary}</small>}{o.text && <small>{o.text}</small>}</span>
+                {offer && <PriceDisplay o={lead ? { ...offer, lead } : offer} locale={locale} t={t} small />}
+              </label>
+            </div>
+          );
+        })}
+      </div>
+      {children}
+    </fieldset>
   );
 }
 
