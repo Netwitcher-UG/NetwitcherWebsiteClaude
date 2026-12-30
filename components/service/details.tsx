@@ -342,7 +342,7 @@ export function Review({ when, calendar, canChoose, ...s }: Shared & { when: Whe
       )}
       {revisions && <p className="bk-incl"><Icon name="check" size={18} />{revisions}</p>}
       {note && <p className="sp-notice">{note}</p>}
-      {pays && !note && <p className="sp-notice">{t("payAfter")}</p>}
+      {pays && !note && <p className="sp-notice">{t(calendar ? "payAfter" : page.callAfterOrder ? "payAfterCall" : "payAfterOrder")}</p>}
       <Legal s={s} t={t} />
       {message && (
         <div className="sp-error" role="alert">
@@ -361,7 +361,7 @@ export function Review({ when, calendar, canChoose, ...s }: Shared & { when: Whe
       )}
       <div className="bk-end">
         <button className="sp-cta" disabled={waiting}>{pays && <Icon name="lock" size={20} />}<span>{state === "opening" ? t("opening") : state === "sending" ? t("sending") : label}</span></button>
-        <small className="bk-hint">{pays ? `${t("stripe")} · ${t("holdNote")}` : t(quote ? "quoteHint" : calendar ? "requestHint" : "orderHint")}</small>
+        <small className="bk-hint">{pays ? (calendar ? `${t("stripe")} · ${t("holdNote")}` : t("stripe")) : t(quote ? "quoteHint" : calendar ? "requestHint" : "orderHint")}</small>
       </div>
     </form>
   );

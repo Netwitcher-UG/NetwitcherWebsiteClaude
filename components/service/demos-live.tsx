@@ -146,7 +146,7 @@ export function WeekDemo({ locale, posters }: { locale: SpLocale; posters: { src
 }
 
 /** Adds up costs. Deliberately no reach, clicks or return. */
-export function BudgetDemo({ locale, offers }: { locale: SpLocale; offers: { alias: string; name: string; net: number; tax: number; rate: string; currency: string }[] }) {
+export function BudgetDemo({ locale, offers }: { locale: SpLocale; offers: { alias: string; name: string; net: number; rate: string; currency: string }[] }) {
   const L = sayIn(locale);
   const id = useId();
   const [alias, setAlias] = useState(offers[0]?.alias ?? "");
@@ -154,7 +154,7 @@ export function BudgetDemo({ locale, offers }: { locale: SpLocale; offers: { ali
   const offer = offers.find((o) => o.alias === alias);
   if (!offer) return null;
   const ads = Math.min(1_000_000, Math.max(0, Number(spend.replace(",", ".")) || 0));
-  const all = ads + offer.net + offer.tax;
+  const all = ads + offer.net;
   const p = (n: number) => <bdi dir="ltr">{price(n, offer.currency, locale)}</bdi>;
   return (
     <div className="sp-budget">
@@ -165,11 +165,11 @@ export function BudgetDemo({ locale, offers }: { locale: SpLocale; offers: { ali
       </div>
       <div className="sp-bar" aria-hidden="true"><i style={{ flexGrow: offer.net }} /><i style={{ flexGrow: Math.max(ads, 0.01) }} /></div>
       <dl aria-live="polite">
-        <div><dt><i />{L("أتعابنا، صافي", "Unser Honorar, netto", "Our fee, net")}</dt><dd>{p(offer.net)}</dd></div>
-        <div><dt>{L(`ضريبة ${offer.rate}% على أتعابنا`, `${offer.rate} % MwSt. auf unser Honorar`, `${offer.rate}% VAT on our fee`)}</dt><dd>{p(offer.tax)}</dd></div>
+        <div><dt><i />{L("أتعابنا", "Unser Honorar", "Our fee")}</dt><dd>{p(offer.net)}</dd></div>
         <div><dt><i />{L("للمنصات", "An die Plattformen", "To the platforms")}</dt><dd>{p(ads)}</dd></div>
-        <div><dt>{L("المجموع في الشهر", "Zusammen pro Monat", "Together per month")}</dt><dd>{p(all)}</dd></div>
+        <div><dt>{L("المجموع في الشهر، قبل الضريبة", "Zusammen pro Monat, netto", "Together per month, net")}</dt><dd>{p(all)}</dd></div>
       </dl>
+      <p className="sp-fine sp-start">{L(`الأسعار قبل الضريبة. تُضاف ضريبة القيمة المضافة (${offer.rate}%) على أتعابنا في الخطوة الأخيرة.`, `Preise zzgl. ${offer.rate} % MwSt. Auf unser Honorar kommt sie im letzten Schritt dazu.`, `Prices before VAT. ${offer.rate}% VAT is added to our fee in the last step.`)}</p>
     </div>
   );
 }

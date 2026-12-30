@@ -22,7 +22,12 @@ const M = {
   perMonth: ["شهريًا", "pro Monat", "per month"],
   once: ["مرة واحدة", "einmalig", "one-off"],
   net: ["قبل الضريبة", "netto", "net"],
-  inclVat: ["{gross} مع الضريبة ({rate}%)", "{gross} inkl. {rate} % MwSt.", "{gross} incl. {rate}% VAT"],
+  // Under every price. Which sentence fits depends on what the last step is: a payment, a request or a written quote.
+  vatNotePay: ["هذا السعر قبل الضريبة. تُضاف ضريبة القيمة المضافة ({rate}%) ويظهر السعر النهائي في الخطوة الأخيرة عند الدفع.", "Preis zzgl. {rate} % MwSt. Die MwSt. kommt im letzten Schritt beim Bezahlen dazu, dort siehst du den Endpreis.", "Price before VAT. {rate}% VAT is added in the last step at payment, where you see the final price."],
+  vatNote: ["هذا السعر قبل الضريبة. تُضاف ضريبة القيمة المضافة ({rate}%) ويظهر السعر النهائي في الخطوة الأخيرة.", "Preis zzgl. {rate} % MwSt. Die MwSt. kommt im letzten Schritt dazu, dort siehst du den Endpreis.", "Price before VAT. {rate}% VAT is added in the last step, where you see the final price."],
+  // An offer named as a later choice is not part of this order, so no last step is promised.
+  vatNoteLater: ["هذا السعر قبل الضريبة. تُضاف ضريبة القيمة المضافة ({rate}%).", "Preis zzgl. {rate} % MwSt.", "Price before VAT. {rate}% VAT is added."],
+  vatNoteQuote: ["هذا السعر قبل الضريبة. السعر النهائي مع ضريبة القيمة المضافة ({rate}%) يصلك في عرض السعر.", "Preis zzgl. {rate} % MwSt. Den Endpreis mit MwSt. nennt dir dein Angebot.", "Price before VAT. Your quote states the final price including {rate}% VAT."],
   regular: ["السعر العادي", "Regulärer Preis", "Regular price"],
   free: ["مجانًا", "Kostenlos", "Free"],
   onRequest: ["حسب الطلب", "Auf Anfrage", "On request"],
@@ -336,6 +341,9 @@ const M = {
   payTotal: ["الإجمالي المطلوب الآن", "Jetzt zu zahlen", "Due now"],
   payBy: ["للاستفادة من سعر العرض، أتمم الدفع حتى نهاية يوم {date} بتوقيت برلين. نؤكد حجزك تلقائيًا بعد نجاح الدفع.", "Schließe die Zahlung bis zum Ende des {date} (Berliner Zeit) ab, um dir den Angebotspreis zu sichern. Nach erfolgreicher Zahlung bestätigen wir deinen Termin automatisch.", "Complete the payment by the end of {date} (Berlin time) to secure the offer price. We confirm your booking automatically once the payment has succeeded."],
   payAfter: ["نؤكد حجزك تلقائيًا بعد نجاح الدفع.", "Nach erfolgreicher Zahlung bestätigen wir deinen Termin automatisch.", "We confirm your booking automatically once the payment has succeeded."],
+  // Orders without an appointment: nothing is held and no date is confirmed.
+  payAfterOrder: ["بعد نجاح الدفع تفتح صفحة طلبك، ومنها ترسل لنا ما نحتاجه لنبدأ.", "Nach der Zahlung öffnet sich deine Bestellseite. Dort gibst du uns alles, was wir zum Start brauchen.", "After the payment your order page opens. There you give us everything we need to start."],
+  payAfterCall: ["بعد نجاح الدفع تختار مباشرة موعد مكالمتك مع أنس.", "Direkt nach der Zahlung wählst du deinen Termin für das Gespräch mit Anas.", "Right after the payment you pick the time for your call with Anas."],
   holdNote: ["نحجز الموعد لك مؤقتًا أثناء الدفع. إذا لم يكتمل الدفع يعود الموعد متاحًا.", "Wir halten den Termin während der Zahlung für dich frei. Ohne Zahlung wird er wieder frei.", "We hold the time for you while you pay. Without payment it becomes free again."],
   revisionsOne: ["تشمل الباقة جولة تعديلات واحدة لكل فيديو بعد تسليم النسخة الأولى.", "Pro Video ist nach der ersten Lieferung eine Korrekturrunde enthalten.", "One revision round per video is included after the first delivery."],
   revisionsMany: ["تشمل الباقة {n} جولات تعديل لكل فيديو بعد تسليم النسخة الأولى.", "Pro Video sind nach der ersten Lieferung {n} Korrekturrunden enthalten.", "{n} revision rounds per video are included after the first delivery."],
@@ -428,8 +436,9 @@ export function offerLine(o: Offer, locationType: keyof typeof PLACE | undefined
   return o.deliverables.filter((d) => !d.toLowerCase().split(/\s+/).every((w) => said.includes(w)) && !numbers.includes(d.match(/\d+/)?.[0] ?? "-")).slice(0, max).join(locale === "ar" ? "، " : ", ");
 }
 export const isCalendar = (o: Pick<Offer, "flow">) => o.flow === "BOOK_AND_PAY" || o.flow === "FREE_CONSULTATION";
-/** A package with a fixed total leads with the total, also while online payment is closed (the Hub says which); a quote leads with the net price. An older Hub names no lead. */
-export const leadOf = (o: Pick<Offer, "payNow" | "lead">): "gross" | "net" => o.lead ?? (o.payNow ? "gross" : "net");
+/** Every price stands before VAT. This sentence under it says so, and where VAT and the final price follow. */
+export const vatNoteOf = (o: Pick<Offer, "payNow" | "flow" | "priceMode" | "pricing">, locale: SpLocale, later = false): string | null =>
+  o.pricing && Number(o.pricing.gross) > 0 ? spText(locale)(later ? "vatNoteLater" : isQuote(o) ? "vatNoteQuote" : o.payNow ? "vatNotePay" : "vatNote", { rate: rate(o.pricing.taxRatePercent) }) : null;
 /** The approved sentence about revision rounds, from the offer's own number. */
 export const revisionsLine = (o: Pick<Offer, "revisions">, locale: SpLocale): string | null => (o.revisions ? spText(locale)(o.revisions === 1 ? "revisionsOne" : "revisionsMany", { n: o.revisions }) : null);
 /** Whether an order of this offer asks the question. */
@@ -438,11 +447,10 @@ export const isQuote = (o: Pick<Offer, "flow" | "priceMode">) => o.flow === "SCO
 
 const num = (n: number, locale: SpLocale) => n.toLocaleString(locale === "en" ? "en-GB" : "de-DE", { maximumFractionDigits: 1 });
 /** What the running offer saves against the regular net price. Counted in cents, never typed. */
-export function savingOf(o: Pick<Offer, "pricing" | "sale">, of: "net" | "gross" = "net"): { amount: string; percent: number } | null {
+export function savingOf(o: Pick<Offer, "pricing" | "sale">): { amount: string; percent: number } | null {
   if (!o.sale || !o.pricing) return null;
-  // Net against net or gross against gross, never mixed.
-  const was = Math.round(Number(o.sale.regular[of]) * 100);
-  const less = was - Math.round(Number(o.pricing[of]) * 100);
+  const was = Math.round(Number(o.sale.regular.net) * 100);
+  const less = was - Math.round(Number(o.pricing.net) * 100);
   return less > 0 ? { amount: (less / 100).toFixed(2), percent: Math.round((less / was) * 1000) / 10 } : null;
 }
 export const percent = (n: number, locale: SpLocale) => `−${num(n, locale)}${locale === "de" ? "\u00a0" : ""}%`;

@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Offer, Scope, SpLocale } from "@/lib/service-pages";
-import { asksScope, dateNumeric, dayLong, isCalendar, isQuote, leadOf, offerFacts, offerNote, price, revisionsLine, spText, timeOf, type T } from "@/lib/service-text";
+import { asksScope, dateNumeric, dayLong, isCalendar, isQuote, offerFacts, offerNote, price, revisionsLine, spText, timeOf, type T } from "@/lib/service-text";
 import { billingOf, Details, Review, problemsOf, type Errors, type Sale, type When } from "./details";
 import { offersFor, PlaceSwitch, useFlow, type Mode } from "./flow";
 import { Icon } from "./icons";
-import { PriceDisplay, TotalBox, totalOf } from "./price";
+import { PriceDisplay, TotalBox, totalOf, VatNote } from "./price";
 import { SlotPicker, type SlotAnswer } from "./slots";
 import { readForm, writeForm, type Form } from "./store";
 import { track } from "./track";
@@ -161,11 +161,11 @@ export function FlowView() {
       <div className="bk-grid" data-alone={withSummary ? undefined : true}>
         {withSummary && offer && (
           <Summary
-            offer={offer} t={t} locale={locale} when={when} calendar={calendar} priced={!free && !quote} image={page.thumb}
+            offer={offer} t={t} locale={locale} when={when} calendar={calendar} priced={!free && !quote} total={step === "review" && total ? total.gross : null} image={page.thumb}
             onPackage={steps.includes("choose") && step !== "choose" ? () => f.go("choose") : undefined}
             onTime={when && step !== "time" ? () => f.go("time") : undefined}
           >
-            {!free && !quote && total && <TotalBox offer={offer} total={total} charged={pays} extras={chosenExtras.map((e) => ({ name: e.name, net: e.pricing!.net }))} t={t} locale={locale} />}
+            {!free && !quote && total && <TotalBox offer={offer} total={total} charged={pays} final={step === "review"} extras={chosenExtras.map((e) => ({ name: e.name, net: e.pricing!.net }))} t={t} locale={locale} />}
           </Summary>
         )}
         <div className="bk-main" key={step}>
@@ -182,11 +182,12 @@ export function FlowView() {
               )}
               {!single && <fieldset id="sp-package" className="sp-plain">
                 <legend className="sr">{t("choosePackage")}</legend>
+                <p className="bk-vat"><VatNote o={offers.find((o) => o.alias === choice.alias) ?? offers.find((o) => o.pricing)} locale={locale} /></p>
                 <div className="bk-offers" key={`${f.place}-${group}`}>{offers.map((o) => <OfferOption key={o.alias} o={o} on={o.alias === choice.alias} pick={() => chooseOffer(o.alias)} t={t} locale={locale} />)}</div>
                 {error("package")}
               </fieldset>}
               {asked.map((s) => s.options.some((o) => o.text || o.offer) ? (
-                <ScopeCards key={s.id} s={s} value={scope[s.id]} pick={(v) => toggleScope(s.id, v, s.multiple)} offers={page.offers} lead={offer ? leadOf(offer) : undefined} t={t} locale={locale}>{error(`scope-${s.id}`)}</ScopeCards>
+                <ScopeCards key={s.id} s={s} value={scope[s.id]} pick={(v) => toggleScope(s.id, v, s.multiple)} offers={page.offers} t={t} locale={locale}>{error(`scope-${s.id}`)}</ScopeCards>
               ) : (
                 <fieldset key={s.id} id={`sp-scope-${s.id}`} className="sp-scope">
                   <legend>{s.label}{s.multiple && <small>{t("multiple")}</small>}</legend>
@@ -227,7 +228,7 @@ export function FlowView() {
               {step === "time" && when ? (
                 <p aria-live="polite"><b>{when.day}</b><bdi dir="ltr">{when.from}{when.to ? ` – ${when.to}` : ""}</bdi></p>
               ) : step === "choose" && offer && total && !free && !quote ? (
-                <p><b>{offer.name}</b><span><bdi dir="ltr">{price(leadOf(offer) === "gross" ? total.gross : total.net, offer.pricing!.currency, locale)}</bdi> {leadOf(offer) === "gross" ? t("grossIncl", { rate: Number(offer.pricing!.taxRatePercent) }) : t("net")}</span></p>
+                <p><b>{offer.name}</b><span><bdi dir="ltr">{price(total.net, offer.pricing!.currency, locale)}</bdi> {t("net")}</span></p>
               ) : null}
               <button type="button" className="sp-cta" onClick={next}><span>{t(step === "choose" && calendar ? "toTime" : "toDetails")}</span><Icon name="chevron" size={20} className="sp-fwd" /></button>
             </div>
@@ -276,7 +277,7 @@ function OfferOption({ o, on, pick, t, locale }: { o: Offer; on: boolean; pick: 
 }
 
 /** A question whose answers need a sentence or a price: one card per answer, nothing chosen beforehand. */
-function ScopeCards({ s, value = [], pick, offers, lead, t, locale, children }: { s: Scope; value?: string[]; pick: (v: string) => void; offers: Offer[]; /** Prices next to each other are always on the same basis. */ lead?: "gross" | "net"; t: T; locale: SpLocale; children: ReactNode }) {
+function ScopeCards({ s, value = [], pick, offers, t, locale, children }: { s: Scope; value?: string[]; pick: (v: string) => void; offers: Offer[]; t: T; locale: SpLocale; children: ReactNode }) {
   return (
     <fieldset id={`sp-scope-${s.id}`} className="sp-plain bk-ask">
       <legend className="sp-h3">{s.label}{s.multiple && <small>{t("multiple")}</small>}</legend>
@@ -289,19 +290,20 @@ function ScopeCards({ s, value = [], pick, offers, lead, t, locale, children }: 
                 <input type={s.multiple ? "checkbox" : "radio"} name={`scope-${s.id}`} checked={value.includes(o.value)} onChange={() => pick(o.value)} />
                 <i aria-hidden="true"><Icon name="check" size={16} /></i>
                 <span className="bk-offer-text"><b>{o.label}</b>{offer && <small className="bk-ask-what">{offer.summary}</small>}{o.text && <small>{o.text}</small>}</span>
-                {offer && <PriceDisplay o={lead ? { ...offer, lead } : offer} locale={locale} t={t} small />}
+                {offer && <PriceDisplay o={offer} locale={locale} t={t} small />}
               </label>
             </div>
           );
         })}
       </div>
+      <p className="bk-vat"><VatNote o={offers.find((x) => x.pricing && s.options.some((o) => o.offer === x.alias))} locale={locale} later /></p>
       {children}
     </fieldset>
   );
 }
 
 /** Beside the steps on a wide screen; one line that opens on a phone. */
-function Summary({ offer, t, locale, when, calendar, priced, image, onPackage, onTime, children }: { offer: Offer; t: T; locale: SpLocale; when: When; calendar: boolean; priced: boolean; image: string | null; onPackage?: () => void; onTime?: () => void; children: ReactNode }) {
+function Summary({ offer, t, locale, when, calendar, priced, total, image, onPackage, onTime, children }: { offer: Offer; t: T; locale: SpLocale; when: When; calendar: boolean; priced: boolean; /** The final price with VAT, in the last step only. */ total: string | null; image: string | null; onPackage?: () => void; onTime?: () => void; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const facts = offerFacts(offer, locale);
   const note = priced ? offerNote(offer, locale) : null;
@@ -310,7 +312,7 @@ function Summary({ offer, t, locale, when, calendar, priced, image, onPackage, o
     <section className="bk-sum" data-open={open || undefined} aria-label={t("summary")}>
       <button type="button" className="bk-sum-bar" aria-expanded={open} aria-controls="bk-sum-body" onClick={() => setOpen((x) => !x)}>
         <span><b>{offer.name}</b><small>{when ? <>{when.day}{locale === "ar" ? "، " : ", "}<bdi dir="ltr">{when.from}</bdi></> : facts.join(" · ")}</small></span>
-        {priced && offer.pricing && <strong><bdi dir="ltr">{price(offer.pricing[leadOf(offer)], c, locale)}</bdi>{offer.sale && <small className="bk-was">{t(offer.promotion ? "valueLabel" : "regular")} <s><bdi dir="ltr">{price(offer.sale.regular[leadOf(offer)], c, locale)}</bdi></s></small>}<small>{leadOf(offer) === "gross" ? t("grossIncl", { rate: Number(offer.pricing.taxRatePercent) }) : t("net")}</small></strong>}
+        {priced && offer.pricing && <strong><bdi dir="ltr">{price(total ?? offer.pricing.net, c, locale)}</bdi>{offer.sale && !total && <small className="bk-was">{t(offer.promotion ? "valueLabel" : "regular")} <s><bdi dir="ltr">{price(offer.sale.regular.net, c, locale)}</bdi></s></small>}<small>{total ? t("grossIncl", { rate: Number(offer.pricing.taxRatePercent) }) : t("net")}</small></strong>}
         <Icon name="chevron" size={18} className="bk-turn" />
       </button>
       <div className="bk-sum-body" id="bk-sum-body">

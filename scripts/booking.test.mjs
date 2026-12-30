@@ -178,12 +178,24 @@ test("no deadline is written into the booking components", () => {
   for (const f of ["details.tsx", "manage.tsx", "booking.tsx", "price.tsx"]) assert.doesNotMatch(read(`components/service/${f}`), /\b20\d\d-\d\d-\d\d|\b\d{1,2}\.\d{1,2}\.20\d\d|\b\d{1,2}:\d{2}\b/, f);
 });
 
-test("the total leads whenever the Hub says so, also while online payment is closed; an older Hub falls back to payNow", async () => {
-  const { leadOf } = await import("../lib/service-text.ts");
-  assert.equal(leadOf({ payNow: false, lead: "gross" }), "gross");
-  assert.equal(leadOf({ payNow: true, lead: "net" }), "net");
-  assert.equal(leadOf({ payNow: true }), "gross");
-  assert.equal(leadOf({ payNow: false }), "net");
+test("every price stands before VAT and says where the final price follows; VAT and the total come in the last step", async () => {
+  const { vatNoteOf } = await import("../lib/service-text.ts");
+  const pricing = { net: "500.00", tax: "95.00", gross: "595.00", dueNow: "595.00", taxRatePercent: "19.00", currency: "EUR" };
+  const o = { payNow: true, flow: "BUY_THEN_INTAKE", priceMode: "FIXED", pricing };
+  assert.match(vatNoteOf(o, "ar"), /قبل الضريبة.*19%.*عند الدفع/);
+  assert.match(vatNoteOf(o, "de"), /zzgl\. 19 % MwSt\..*beim Bezahlen/);
+  assert.match(vatNoteOf(o, "en"), /before VAT.*19%.*at payment/);
+  // Nothing is paid in a request, and a quote has no last step with a price.
+  assert.doesNotMatch(vatNoteOf({ ...o, payNow: false }, "de"), /Bezahlen/);
+  assert.match(vatNoteOf({ ...o, payNow: false, priceMode: "FROM" }, "de"), /Angebot/);
+  assert.doesNotMatch(vatNoteOf(o, "ar", true), /الخطوة الأخيرة/);
+  assert.equal(vatNoteOf({ ...o, pricing: { ...pricing, gross: "0.00" } }, "de"), null);
+  const priceFile = read("components/service/price.tsx");
+  assert.match(priceFile, /<b>\{free \? t\("free"\) : <bdi dir="ltr">\{price\(o\.pricing\.net/);
+  assert.match(read("components/service/booking.tsx"), /final=\{step === "review"\}/);
+  // An order without an appointment never speaks of one.
+  assert.match(read("components/service/details.tsx"), /calendar \? "payAfter" : page\.callAfterOrder \? "payAfterCall" : "payAfterOrder"/);
+  assert.match(read("components/service/details.tsx"), /price\(pays \? total\.dueNow : total\.gross/);
 });
 
 test("the old booking page says a priced request costs nothing now, and never calls it free", () => {

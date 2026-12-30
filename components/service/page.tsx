@@ -3,7 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { getServiceList, getServicePage, hubEditorOrigin, spPath, spPrefix, SLUG, type Offer, type Place, type ServicePageData, type SpLocale } from "@/lib/service-pages";
-import { duration, isCalendar, isQuote, leadOf, offerFacts, offerNote, pieces, price, spText, type T } from "@/lib/service-text";
+import { duration, isCalendar, isQuote, offerFacts, offerNote, pieces, price, spText, type T } from "@/lib/service-text";
 import { site, whatsappHref } from "@/lib/site";
 import { Demo } from "./demos";
 import { GroupCta, GroupOnly, GroupSwitch, OfferSeen, OpenButton, PlaceOnly, PlaceSwitch, ServiceFlow, StickyCta, type FlowPage } from "./flow";
@@ -121,7 +121,7 @@ export async function ServicePage({ locale, ...props }: PageProps & { locale: Sp
         {page.excluded.length > 0 && <div><h2 className="sp-h3">{t("notIncluded")}</h2><ul className="sp-ticks sp-not">{page.excluded.map((x) => <li key={x}><Icon name="minus" size={20} />{x}</li>)}</ul></div>}
       </section>
     ),
-    roles: page.roles && <Roles key="roles" page={page} roles={page.roles} t={t} lead={offer ? leadOf(offer) : undefined} />,
+    roles: page.roles && <Roles key="roles" page={page} roles={page.roles} t={t} />,
     steps: consult ? null : steps,
     host: page.host && (
       <section className="sp-section sp-host" key="host">
@@ -208,7 +208,7 @@ function Summary({ o, page, t, many }: { o: Offer; page: ServicePageData; t: T; 
 }
 
 /** Who does what, and what our part costs: the packages the questions of this page point to. */
-function Roles({ page, roles, t, lead }: { page: ServicePageData; roles: NonNullable<ServicePageData["roles"]>; t: T; lead?: "gross" | "net" }) {
+function Roles({ page, roles, t }: { page: ServicePageData; roles: NonNullable<ServicePageData["roles"]>; t: T }) {
   const named = new Set(page.scope.flatMap((s) => s.options.flatMap((o) => o.offer ?? [])));
   return (
     <OfferSeen className="sp-section sp-roles">
@@ -218,7 +218,7 @@ function Roles({ page, roles, t, lead }: { page: ServicePageData; roles: NonNull
         <div><h3>{t("rolesOurs")}</h3><ul className="sp-ticks">{roles.ours.map((x) => <li key={x}><Icon name="check" size={20} />{x}</li>)}</ul></div>
         <div data-yours><h3>{t("rolesYours")}</h3><ul className="sp-dots">{roles.yours.map((x) => <li key={x}>{x}</li>)}</ul></div>
         {page.offers.filter((o) => named.has(o.alias)).map((o) => (
-          <div key={o.alias} className="sp-roles-price"><p><b>{o.name}</b><small>{o.summary}</small></p><PriceDisplay o={lead ? { ...o, lead } : o} t={t} locale={page.locale} /></div>
+          <div key={o.alias} className="sp-roles-price"><p><b>{o.name}</b><small>{o.summary}</small></p><PriceDisplay o={o} t={t} locale={page.locale} later /></div>
         ))}
       </div>
     </OfferSeen>
